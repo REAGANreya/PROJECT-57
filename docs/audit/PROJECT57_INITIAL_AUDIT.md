@@ -93,7 +93,7 @@ Notes:
 
 **Markets:** 43 markets in 37 districts (`admin1`). 13 are refugee-settlement markets, with 16,592 rows in total (52% of the file). The other 30 markets have 15,348 rows.
 
-**Commodities:** 38, of which 23 are non-food (tools, clothing, stationery, charcoal and similar). Rows by category: cereals and tubers 14,982, non-food 7,771, pulses and nuts 3,158, oil and fats 2,451, vegetables and fruits 1,199, miscellaneous food 803, meat/fish/eggs 802, milk and dairy 774.
+**Commodities:** 38, of which 22 are non-food (tools, clothing, stationery, charcoal and similar). Rows by category: cereals and tubers 14,982, non-food 7,771, pulses and nuts 3,158, oil and fats 2,451, vegetables and fruits 1,199, miscellaneous food 803, meat/fish/eggs 802, milk and dairy 774.
 
 **Commodity date range and market count (selected):**
 

@@ -1,0 +1,94 @@
+# PROJECT 57: Data Dictionary
+
+Describes `wfp_food_prices_uga.csv` as found in the repository. Only fields present in the file are listed in section 2. Fields that the project proposes to create later are listed separately in section 4 and are marked as not existing in the dataset.
+
+Labels: **[VERIFIED]** recomputed from the file. **[NOT DOCUMENTED]** the repository does not say; the meaning is not confirmed by a project source. **[RECOMMENDED]** project proposal.
+
+## 1. File
+
+| Property | Value |
+|---|---|
+| File | `wfp_food_prices_uga.csv` (repository root, unchanged) |
+| SHA-256 | `d61552b3e9f5c65435386733a1fdd0c2061923842547e0b2d98f377f60b7bc10` |
+| Rows, columns | 31,940 rows, 16 columns **[VERIFIED]** |
+| Header | One header row. The second line is data (there is no extra tag row). **[VERIFIED]** |
+| Line endings | CRLF **[VERIFIED]** |
+| Date range | 2006-01-15 to 2026-07-15, 247 distinct dates, every calendar month in the span present **[VERIFIED]** |
+| Source, retrieval date, licence | **[NOT DOCUMENTED]**. The file name and `priceflag`/`pricetype` conventions suggest the World Food Programme (WFP) food price data, but this is an inference. Owner to confirm. |
+| Missing values | None (no empty or NA cells) **[VERIFIED]** |
+| Exact duplicate rows | None **[VERIFIED]** |
+| Duplicates on (date, market_id, commodity_id, pricetype, unit) | None **[VERIFIED]** |
+
+## 2. Columns
+
+Distinct counts for `date`, `admin1`, `admin2`, `market`, `market_id`, `latitude`, `longitude`, `category`, `commodity`, `commodity_id`, `unit`, `priceflag`, `pricetype`, `currency`, `price` and `usdprice` come from the notebook's `nunique()` output and were rechecked where noted.
+
+| # | Column | Type | Distinct | Description and verified facts | Modelling role (recommended) |
+|---|---|---|---|---|---|
+| 1 | `date` | text `YYYY-MM-DD` | 247 | Observation month. Always the 15th. Stored as text in the CSV. | Time index. Convert to a month period. |
+| 2 | `admin1` | text | 37 | Administrative level 1. In this dataset the values are Ugandan districts (for example Kampala, Lira, Arua). The notebook calls it "district". Each market belongs to exactly one `admin1`. | Farmer input 1 (District). |
+| 3 | `admin2` | text | 40 | Administrative level 2 (called "county" in the notebook). Three districts have two values: Arua (Terego, Arua Municipality), Nakapiripirit (Kadani, Pian), Hoima (Buhaguzi, Bugahya). | Not a farmer input. Redundant with market. |
+| 4 | `market` | text | 43 | Market name. 13 names end with "(refugee settlement)". Each name maps to one `market_id`, one latitude and one longitude. | Farmer input 2 (Market). |
+| 5 | `market_id` | integer | 43 | Market identifier, range 257 to 7957. One-to-one with `market`. | Series key. |
+| 6 | `latitude` | decimal | 41 | Range -1.25 to 3.57. Fewer distinct values than markets, so some markets share coordinates. | Optional location feature. |
+| 7 | `longitude` | decimal | 41 | Range 29.99 to 34.83. As above. | Optional location feature. |
+| 8 | `category` | text | 8 | Product category. Values: cereals and tubers, pulses and nuts, vegetables and fruits, oil and fats, meat/fish/eggs (`meat, fish and eggs`), milk and dairy, miscellaneous food, non-food. Each commodity has exactly one category. | Farmer input 3 (Category). |
+| 9 | `commodity` | text | 38 | Commodity name. See section 3. | Farmer input 4 (Commodity). |
+| 10 | `commodity_id` | integer | 38 | Range 50 to 1006. One-to-one with `commodity`. | Series key. |
+| 11 | `unit` | text | 5 | Unit of measure of `price`. Values: KG (23,169 rows), Unit (4,628), L (3,225), Packet (650), Pair (268). Each commodity has exactly one unit, so unit is constant within a series. | Farmer input 5 (Unit), read from the dataset automatically. |
+| 12 | `priceflag` | text | 1 | Only value: `actual` (all rows). Its definition is **[NOT DOCUMENTED]**. | None (constant). |
+| 13 | `pricetype` | text | 2 | `Retail` (30,492 rows) or `Wholesale` (1,448 rows). Wholesale appears only in Busia, Owino, Lira and Masindi. Rice is Wholesale only. | Farmer input 6 (Price type). Part of series key. |
+| 14 | `currency` | text | 1 | Only value: `UGX` (all rows). | Displayed with outputs. Not a feature. |
+| 15 | `price` | decimal | 5,923 | Nominal price in UGX per `unit`. Range 2 to 66,608. No zero or negative values. | **Target.** |
+| 16 | `usdprice` | decimal | 802 | Price in US dollars, apparently `price` converted at a monthly exchange rate. The implied rate (price divided by usdprice) ranges about 1,544 to 4,030 UGX per USD, median about 3,667. The conversion method is **[NOT DOCUMENTED]**. Range 0.00057 to 18.15. | **Excluded from all model inputs** (leakage). |
+
+## 3. Commodities by category [VERIFIED]
+
+| Category | Commodities (unit) |
+|---|---|
+| cereals and tubers | Cassava (fresh), Cassava flour, Maize, Maize (white), Maize flour, Millet, Millet flour, Rice, Sorghum (all KG) |
+| pulses and nuts | Beans (KG) |
+| vegetables and fruits | Leafy vegetables, Plantains (KG) |
+| oil and fats | Oil (vegetable) (L) |
+| meat, fish and eggs | Fish (dry) (KG) |
+| milk and dairy | Milk (fresh) (L) |
+| miscellaneous food | Salt (KG) |
+| non-food (22 commodities) | Basin, Batteries, Charcoal, Exercise Book (48 pages), Firewood, Hoe, Jerrycan (20L), Jerrycan (5L), Laundry soap, Mug (plastic), Nails, Panga, Pen, Pencil, Plate (plastic), Pole, Rope, Sanitary pads, Serving spoon, Torch, Underwear, Wooden mingle |
+
+Units for non-food items include KG (Charcoal, Firewood, Laundry soap, Nails), Unit, Pair and Packet.
+
+## 4. Coverage that affects use
+
+- **Markets and districts [VERIFIED]:** 43 markets in 37 `admin1` districts. Districts with more than one market: Kaabong (Kaabong, Karenga), Nakapiripirit (Nabilatuk, Namalu), Arua (Arua, Imvepi, Rhino Camp), Hoima (Hoima, Kyangwali), Isingiro (Nakivale, Oruchinga).
+- **Price type [VERIFIED]:** The four markets with Wholesale records also have Retail records. For 856 (date, market, commodity) combinations both exist in the same month.
+- **Series [VERIFIED]:** 646 series on (market, commodity, pricetype). 438 have at least 24 monthly observations. About 31% of months are missing within series spans.
+- **Time [VERIFIED]:** Row counts rise from 45 (2006) and 309 (2010) to 2,925 (2021) and about 5,000 per year in 2023 to 2025. 2026 has 1,965 rows. Several markets stop reporting before the end of the file.
+- **Refugee settlements [VERIFIED]:** 13 markets, 16,592 rows (52%), all starting 2020-12, with 33 commodities each.
+- The district and market lists in any application must be generated from this file, not from an outside list of Uganda.
+
+## 5. Known data quality issues [VERIFIED]
+
+| Issue | Detail | Status |
+|---|---|---|
+| Implausibly low price | Maize (white), Gulu, 2021-06-15, `price` = 2, `usdprice` = 0.00057 | Unresolved. Investigate before any correction. |
+| Large month-to-month changes | 488 changes above 2x or below 0.5x inside series. Examples: Lira Beans Wholesale 1,515.65, 143.82, 1,884.46 (2022-01 to 2022-03); Owino Plantains Retail 916.75 to 3,791.75 (2012-09 to 2012-10) | Unresolved. Each to be classified. |
+| Repeated prices | About 21% of consecutive observations in a series have the same price as the previous one | Possible carry-forward or rounding. Not confirmed. |
+| Overlapping commodity names | `Maize` (to 2022-05, 5 markets) and `Maize (white)` (from 2011-04, 42 markets) | Whether they are the same product is **[OPEN]**. |
+
+## 6. Fields proposed for later stages (not in the dataset)
+
+These do not exist in the CSV. They would be created by the pipeline. **[RECOMMENDED]**
+
+| Proposed field | Definition |
+|---|---|
+| `series_id` | Identifier for (market_id, commodity_id, pricetype). |
+| `month` | `date` as a calendar month period. |
+| `is_refugee_settlement` | True if the market name contains "(refugee settlement)". |
+| `anomaly_flag`, `anomaly_reason`, `anomaly_status` | Stored in a separate anomaly table, not in the raw file. |
+| `origin`, `horizon` | Forecast origin month and months ahead (1 to 6). |
+| `lag_k`, `roll_*` | Past-only lag and rolling features. |
+| `supported_state` | supported, low reliability, stale, unsupported (see requirements). |
+
+## 7. Not in the dataset
+
+The file has no weather, rainfall, fuel, exchange rate series, harvest calendar, production volumes, transport costs, or market-level metadata beyond the columns above. Any of these would have to come from another source, which is not part of the confirmed scope.

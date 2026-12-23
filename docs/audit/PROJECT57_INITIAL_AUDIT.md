@@ -5,7 +5,9 @@ Project: Development and Evaluation of a Machine Learning Model for Agricultural
 Conventions used in this document:
 - **[V]** Verified finding. Read directly from the repository files, or recomputed from the CSV with the Python standard library (`csv`, `statistics`). pandas was not available in the audit sandbox, so no notebook cell was re-executed.
 - **[R]** Recommendation or proposal. Not yet tested.
-- No models were trained, nothing was deployed, no AWS resources were created, and no existing file was modified. This `docs/audit/` file is the only addition.
+- No models were trained, nothing was deployed, no AWS resources were created, and no existing file was modified. At the time of the audit, this `docs/audit/` file was the only addition.
+
+> **Addendum (superseded items).** This audit is the initial snapshot. Later owner decisions in `docs/PROJECT_REQUIREMENTS.md` supersede the following recommendations below: (1) non-food commodities are excluded and processed foods are included (the "agricultural" list in the notebook and the section 4.2 scope suggestions are not used); (2) the forecast horizon is up to six months from the farmer's **request date**, not from the last observation, so leads of about 6 to 12 months from the data cutoff must be evaluated (not 1 to 6); (3) the separate "estimation" task is merged into date-driven forecasting of a selected future month; (4) the phase plan and architecture in sections 5 and 7 are replaced by the roadmap, with modelling and evaluation prioritised over application and hosting. Findings about the notebook and dataset remain unchanged.
 
 ---
 

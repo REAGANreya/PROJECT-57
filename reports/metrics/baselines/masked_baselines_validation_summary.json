@@ -7,7 +7,8 @@
     "seed": 57,
     "python": "3.11.15",
     "platform": "Linux-6.1.193-244.421.amzn2023.x86_64-x86_64-with-glibc2.34",
-    "git_commit_of_code": "4f96f8d2f78180f8a3da8b2dc135465e943a0fa2",
+    "git_commit_of_code": "820a1f18ca09f450a10ed72add4333b951c3721d",
+    "code_or_config_has_uncommitted_changes": false,
     "periods": {
       "train_end": "2024-07",
       "validation_end": "2025-07",

@@ -1,0 +1,38 @@
+{
+  "experiment_name": "baselines_provisional_v1",
+  "seed": 57,
+  "data": {
+    "path": "wfp_food_prices_uga.csv",
+    "expected_sha256": "d61552b3e9f5c65435386733a1fdd0c2061923842547e0b2d98f377f60b7bc10",
+    "expected_rows": 31940
+  },
+  "scope": {
+    "exclude_categories": ["non-food"]
+  },
+  "anomaly": {
+    "jump_ratio": 2.0,
+    "level_ratio": 5.0,
+    "exclude_flagged": false
+  },
+  "splits": {
+    "train_end": "2024-07",
+    "validation_end": "2025-07",
+    "test_end": "2026-07"
+  },
+  "forecast_eval": {
+    "leads": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24],
+    "min_records_at_origin": 12,
+    "seasonal_years": 3,
+    "baselines": ["naive_last", "seasonal_naive", "same_month_mean", "seasonal_naive_yoy_adjusted"],
+    "periods": ["validation"]
+  },
+  "masked_eval": {
+    "block_lengths": [1, 2, 3, 6, 12],
+    "blocks_per_series_per_length": 3,
+    "period": "validation",
+    "group_families": {
+      "Maize": "maize_family",
+      "Maize (white)": "maize_family"
+    }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "n_records": 31940,
+  "ok": true,
+  "findings": [
+    {
+      "severity": "info",
+      "code": "all_dates_on_day_15",
+      "message": "all 31940 records are dated day 15; no intra-month information exists",
+      "count": 31940,
+      "examples": []
+    },
+    {
+      "severity": "info",
+      "code": "date_range",
+      "message": "2006-01 to 2026-07; 247 distinct months; 0 calendar months absent from the whole file",
+      "count": 247,
+      "examples": []
+    },
+    {
+      "severity": "info",
+      "code": "coverage",
+      "message": "43 markets, 37 districts, 38 commodities, 8 categories",
+      "count": 31940,
+      "examples": []
+    },
+    {
+      "severity": "info",
+      "code": "maize_entries_separate",
+      "message": "'Maize' and 'Maize (white)' are separate dataset entries and are kept separate",
+      "count": 2,
+      "examples": []
+    },
+    {
+      "severity": "info",
+      "code": "implied_exchange_rate_range",
+      "message": "price/usdprice ranges 1544 to 4030 UGX per USD; usdprice is derived from price and is excluded from model inputs",
+      "count": 31940,
+      "examples": []
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+# Project 57 foundation (data preparation and evaluation framework).
+# The code in src/project57 uses only the Python standard library (Python >= 3.11),
+# so it runs and is tested without third-party packages.
+#
+# Model-comparison phases will add pinned scientific packages here
+# (for example pandas, numpy, scikit-learn, xgboost, statsmodels).
+# They are intentionally not listed yet: nothing in this repository imports them,
+# and unpinned or untested requirements would be misleading.

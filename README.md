@@ -29,16 +29,40 @@ Outputs are statistical estimates, not guaranteed transaction prices.
 
 ## Current status
 
-**Phase 0: planning and documentation, now aligned. No models have been trained, and no application or cloud resources exist.**
+**Phase 1 (data preparation) and Phase 2 (evaluation framework) are implemented. No machine-learning model has been trained or selected, and no application or cloud resources exist.**
 
 | Item | State |
 |---|---|
-| Repository and data audit | Done (initial snapshot kept intact) |
-| Requirements (v3), roadmap, data dictionary | Aligned with the confirmed project vision |
-| Date-based estimation assessment | Done, aligned (v2) |
-| Exploratory analysis | Started in `Untitled1.ipynb` (descriptive only; issues listed in the audit) |
-| Data cleaning, features, models, evaluation | Not started |
-| Prediction service, farmer dashboard, hosting | Not started, and lower priority than modelling |
+| Requirements, roadmap, data dictionary | Aligned (see `docs/`) |
+| Daily estimation method | **Investigated, not implemented.** Recommendation awaiting owner approval: `docs/audit/DAILY_PRICE_ESTIMATION_RECOMMENDATION.md`. The requirement that different dates within a month give different estimates supersedes the monthly-level working specification in the other documents until they are updated after approval |
+| Data loading, validation, food scope, series, anomaly flags | Implemented and tested |
+| Evaluation framework (chronological periods, rolling-origin cases, hidden-month cases, baselines, metrics, leakage guards, configuration) | Implemented and tested |
+| Baseline results on the validation period | Generated (`reports/metrics/baselines/`); test period untouched |
+| Candidate models (Linear Regression, trees, boosting, XGBoost, time-series) | Not started |
+| Prediction service, farmer dashboard, hosting | Not started |
+
+## Running the code
+
+The foundation uses only the Python standard library (Python 3.11 or newer). From the repository root:
+
+```bash
+export PYTHONPATH=src
+python -m unittest discover -s tests -t .                      # 48 tests
+python -m project57 prepare   --out reports/data_quality       # validate, apply scope, write quality outputs
+python -m project57 baselines --out reports/metrics/baselines  # naive baselines on the validation period
+```
+
+Layout:
+
+| Path | Purpose |
+|---|---|
+| `configs/experiment_default.json` | Scope, thresholds, provisional split dates, leads, seed, dataset checksum |
+| `src/project57/data/` | Loading (read-only, checksum check), validation, scope, series, anomaly flags, preparation |
+| `src/project57/evaluation/` | Cases, chronological splits, baselines, metrics, leakage guards, runner |
+| `tests/` | Unit tests and end-to-end checks on the real dataset |
+| `reports/` | Generated quality and baseline results (see `reports/README.md`) |
+
+What the foundation guarantees: the raw CSV is read only and its SHA-256 is verified; non-food commodities are excluded and nothing else is changed; `Maize` and `Maize (white)`, and Retail and Wholesale, stay separate series; original units are kept; missing months are never filled; suspicious records are flagged, not removed; baselines read series only through an information-limited view, and the test period is protected unless `--allow-test` is given.
 
 ## Repository contents
 
@@ -50,10 +74,11 @@ Outputs are statistical estimates, not guaranteed transaction prices.
 | `docs/TECHNICAL_IMPLEMENTATION_ROADMAP.md` | Date cases, features, architecture experiment, evaluation, phases, risks. |
 | `docs/DATA_DICTIONARY.md` | Every dataset column, coverage, quality issues. |
 | `docs/audit/DATE_BASED_PRICE_ESTIMATION_RECOMMENDATIONS.md` | Technical assessment and dataset evidence behind the date design. |
+| `docs/audit/DAILY_PRICE_ESTIMATION_RECOMMENDATION.md` | Investigation of daily estimates from monthly data (recommendation only). |
 | `docs/audit/PROJECT57_INITIAL_AUDIT.md` | Initial audit snapshot (see its addendum for superseded recommendations). |
 
 The dataset source, retrieval date and licence are not documented in the repository yet.
 
 ## Next step
 
-Answer the owner decisions in `docs/PROJECT_REQUIREMENTS.md` section 13.3, then start Phase 1 (setup) and Phase 2 (data scope and quality), followed by the evaluation framework and baselines before any model comparison.
+Review the daily estimation recommendation and the owner decisions in `docs/PROJECT_REQUIREMENTS.md` section 13.3, confirm the split dates, and then start the candidate model comparison on the validation period.

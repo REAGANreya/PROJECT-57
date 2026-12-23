@@ -18,6 +18,7 @@ Labels: **[VERIFIED]** recomputed from the file. **[NOT DOCUMENTED]** the reposi
 | Date range | 2006-01-15 to 2026-07-15, 247 distinct dates, every calendar month in the span present **[VERIFIED]** |
 | Source, retrieval date, licence | **[NOT DOCUMENTED]**. The file name and `priceflag`/`pricetype` conventions suggest the World Food Programme (WFP) food price data, but this is an inference. Owner to confirm. |
 | Missing values | None (no empty or NA cells) **[VERIFIED]** |
+| Day of month | Always 15 in all 31,940 rows **[VERIFIED]**. The data holds one value per series per month and says nothing about differences between days. **[NOT DOCUMENTED]** whether the value is a single observation or a monthly average. |
 | Exact duplicate rows | None **[VERIFIED]** |
 | Duplicates on (date, market_id, commodity_id, pricetype, unit) | None **[VERIFIED]** |
 
@@ -27,7 +28,7 @@ Distinct counts for `date`, `admin1`, `admin2`, `market`, `market_id`, `latitude
 
 | # | Column | Type | Distinct | Description and verified facts | Role in the project |
 |---|---|---|---|---|---|
-| 1 | `date` | text `YYYY-MM-DD` | 247 | Observation month. Always the 15th. Stored as text in the CSV. | Time index. Source of all temporal features. Basis of the farmer's forecast date (input 7), which is a future month and does not exist in the data. |
+| 1 | `date` | text `YYYY-MM-DD` | 247 | Observation month. Always the 15th. Stored as text in the CSV. | Time index. Source of all temporal features. Basis of the farmer's date (input 7), which is chosen by the farmer and is not a column in the dataset. Day of month is always 15 in the data and is not a model feature. |
 | 2 | `admin1` | text | 37 | Administrative level 1. In this dataset the values are Ugandan districts (for example Kampala, Lira, Arua). The notebook calls it "district". Each market belongs to exactly one `admin1`. | Farmer input 1 (District). Also an identity feature. |
 | 3 | `admin2` | text | 40 | Administrative level 2 (called "county" in the notebook). Three districts have two values: Arua (Terego, Arua Municipality), Nakapiripirit (Kadani, Pian), Hoima (Buhaguzi, Bugahya). | Not a farmer input. Redundant with market. |
 | 4 | `market` | text | 43 | Market name. 13 names end with "(refugee settlement)". Each name maps to one `market_id`, one latitude and one longitude. | Farmer input 2 (Market). Also an identity feature. |
@@ -77,7 +78,7 @@ Units for non-food items include KG (Charcoal, Firewood, Laundry soap, Nails), U
 | Implausibly low price | Maize (white), Gulu, 2021-06-15, `price` = 2, `usdprice` = 0.00057 | Unresolved. Investigate before any correction. |
 | Large month-to-month changes | 488 changes above 2x or below 0.5x inside series. Examples: Lira Beans Wholesale 1,515.65, 143.82, 1,884.46 (2022-01 to 2022-03); Owino Plantains Retail 916.75 to 3,791.75 (2012-09 to 2012-10) | Unresolved. Each to be classified. |
 | Repeated prices | About 21% of consecutive observations in a series have the same price as the previous one | Possible carry-forward or rounding. Not confirmed. |
-| Overlapping commodity names | `Maize` (to 2022-05, 5 markets) and `Maize (white)` (from 2011-04, 42 markets) | Whether they are the same product is **[OPEN]**. |
+| Similar commodity names | `Maize` (to 2022-05, 5 markets) and `Maize (white)` (from 2011-04, 42 markets) | **[CONFIRMED]** Kept as separate commodities and never merged. Their individual price patterns are preserved. They may be grouped only for evaluation folds, so that one cannot reveal the other. |
 
 ## 6. Farmer-facing inputs versus internal model features
 
@@ -91,7 +92,7 @@ Units for non-food items include KG (Charcoal, Firewood, Laundry soap, Nails), U
 | 4 Commodity | `commodity` / `commodity_id` | Series key, identity feature |
 | 5 Unit (automatic) | `unit` | Series definition (not an input the model can mix) |
 | 6 Price type | `pricetype` | Series key |
-| 7 Forecast date | Not in the dataset. A future month chosen by the farmer | Source of calendar features (year, month, quarter, season) and of the lead k |
+| 7 Date | Not in the dataset. Any calendar date chosen by the farmer with a date picker (historical, current, or up to six months after the current date) | Converted to a target month. Source of calendar features (month, quarter, season) and of the distance from the latest data |
 
 ## 7. Fields proposed for later stages (not in the dataset)
 
@@ -103,15 +104,15 @@ These do not exist in the CSV. The pipeline would create them. **[RECOMMENDED]**
 | `month` | `date` as a calendar month period. |
 | `is_refugee_settlement` | True if the market name contains "(refugee settlement)". |
 | `anomaly_flag`, `anomaly_reason`, `anomaly_status` | Stored in a separate anomaly table, not in the raw file. |
-| `origin`, `target_month`, `lead_k` | Forecast origin month, target month, and months between them (evaluated for 1 to 12). |
+| `origin`, `target_month`, `lead_k` | Information limit month, target month, and months between them (evaluated for 1 to 24 months as far as samples allow). |
 | `staleness_s`, `last_actual_month` | Months and date of the series' latest actual observation relative to the data cutoff. |
 | `is_forecast` | Marks model-generated values so they are never treated as actual observations. |
 | `lag_*`, `roll_*`, `chg_*`, `vol_*` | Past-only lag, rolling, change and volatility features. |
 | `same_month_prev_year_*`, `seasonal_profile_*` | Same-calendar-month history and seasonal profile, computed from data at or before the origin. |
-| `supported_state` | supported, low reliability, data out of date, unsupported (see requirements section 6). |
+| `reliability_label` | Validated, Low reliability, Not validated at this distance, Not offered (see requirements section 7.2). |
 
 Features that use `usdprice`, or `price / usdprice`, are not permitted.
 
 ## 8. Not in the dataset
 
-The file has no weather, rainfall, fuel, exchange rate series, harvest calendar, production volumes, transport costs, inflation index, supply or demand indicators, or market-level metadata beyond the columns above. **[CONFIRMED]** These are to be investigated where reliable data can be obtained. **[VERIFIED]** Nothing external has been obtained and no candidate source has been verified (roadmap section 5). Nothing may be assumed or invented.
+The file has no weather, rainfall, fuel, exchange rate series, harvest calendar, production volumes, transport costs, inflation index, supply or demand indicators, or market-level metadata beyond the columns above. **[CONFIRMED]** No external dataset is required, and none is assumed to exist. The model is built from the WFP dataset alone. Such data could only be considered later as an optional extension, with a verified source and licence. Nothing may be assumed or invented.

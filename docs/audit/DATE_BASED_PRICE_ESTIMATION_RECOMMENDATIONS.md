@@ -1,62 +1,53 @@
-# PROJECT 57: Date-Based Price Estimation and Forecasting. Assessment and Recommendations
+# PROJECT 57: Date-Based Price Estimation and Forecasting. Assessment and Recommendations (v2, aligned)
 
-Status: technical assessment only. No models were trained, no implementation code was written, no dashboard or cloud resource was created, and the dataset was not changed. The only calculations are descriptive statistics on `wfp_food_prices_uga.csv` (section 3), computed with the Python standard library.
+Status: technical assessment. No models were trained, no implementation code was written, no dashboard or cloud resource was created, and the dataset was not changed. The only calculations are descriptive statistics on `wfp_food_prices_uga.csv` (section 3), computed with the Python standard library.
 
-Labels used throughout:
+This version (v2) is aligned with the confirmed project vision in `docs/PROJECT_REQUIREMENTS.md` (v3). Where v1 of this report recommended something that the owner has since decided differently, v2 follows the decision (section 2 lists the changes).
 
-| Label | Meaning |
-|---|---|
-| **[VERIFIED]** | Recomputed from the dataset in this assessment, or read from the repository. |
-| **[OWNER]** | Stated by the project owner in the brief. |
-| **[RECOMMENDED]** | My proposal. Not tested. |
-| **[ASSUMPTION]** | Something I had to assume; flagged so it can be challenged. |
-| **[NOT DOCUMENTED]** | The repository does not say. |
+Labels: **[CONFIRMED]** owner decision; **[VERIFIED]** recomputed from the dataset or read from the repository; **[WORKING]** specification used until an open item is decided; **[RECOMMENDED]** my proposal, untested; **[NOT DOCUMENTED]** the repository does not say.
 
 ---
 
-## 0. Verdict in brief
+## 0. Summary
 
-| # | Question | Short answer |
+| # | Question | Answer |
 |---|---|---|
-| 1 | Is one unified date-based model appropriate? | One **workflow, interface and feature framework**: yes. One **set of model weights** for every date: no. Historical dates (two-sided information) and future dates (one-sided information) are different statistical problems and should have separate estimators behind one interface. A single model with availability flags is worth testing as an experiment, not as the baseline. |
-| 2 | How do historical, current and future estimation fit together? | Route each request by where the target month falls relative to the series' observations and the data cutoff (section 7). The "current date" is a forecast unless the current month is in the data. The dataset ends in 2026-07, so 24 December 2026 is already a 5-month-ahead forecast. |
-| 3-4 | How to learn across years, and represent dates? | Use the **month** as the unit of time, with calendar and relative-time features. Never feed the day of month to a model: all 31,940 records fall on the 15th. |
-| 5 | How do monthly observations support arbitrary dates? | They support **monthly** estimates only. Day-level differences cannot be learned or tested. Recommended: accept any date in the picker but snap it to its month and say so. |
-| 6 | Algorithms | Pooled, regularised models (Linear Regression with seasonal terms, Random Forest, Gradient Boosting, XGBoost) against strong naive baselines, with a per-series state-space or ETS model as a comparator. Reasons in section 5. |
-| 7 | Six-month limit | Implement it in calendar months from the server date, **and** cap it by the lead range actually validated from the data cutoff. With a fixed cutoff the second cap becomes binding in 2027 (section 7.4). |
-| 8 | Limitations | Seasonal signal is real but unstable across years; naive errors at 6 to 12 months are large; coverage is uneven; the tool has a finite shelf life without new data (sections 3 and 9). |
-| 9 | Evaluation without leakage | Separate evaluation per regime (gap-fill, nowcast, forecast), never pooled. Rolling origin for forecasts, masked-gap evaluation for historical estimates, final test touched once (section 8). |
-| 10 | Architecture | One interface and pipeline, regime router, two (possibly three) specialised estimators sharing feature code, a support table that tells the interface what may be offered (section 4). |
+| 1 | Is one date-based estimation and forecasting model appropriate? | A single farmer workflow for historical, current and future dates is confirmed and appropriate. Whether it is served by one model, several specialised models or a hybrid is **not assumed**. It is decided by experiment (section 4). |
+| 2 | How do historical, current and future estimation fit together? | Same seven inputs and same output format. Internally the information available differs by date, so evaluation and reliability labels are reported per date case (section 7). |
+| 3 | How does the model learn across years? | Same-calendar-month history, seasonal profiles, calendar features, level and trend, all limited to the information legitimately available for the case (sections 5 and 6). |
+| 4 | How are dates represented? | As a month index plus calendar features. Day of month is not a feature because every record is dated the 15th (section 6). |
+| 5 | How do monthly observations support any calendar date? | The farmer may pick any date. The model estimates the price level of that date's month, and the interface says so. Day-level differences cannot be learned or validated (section 7.1). |
+| 6 | Algorithms | The confirmed set, compared against strong baselines, plus time-series comparators (section 5). |
+| 7 | Six-month limit | Dates up to six months after today are always selectable. Reliability is evaluated and labelled by distance from the latest data. It is never replaced by a shorter window (section 7.4). |
+| 8 | Limitations | Monthly resolution; modest, unstable seasonality; distance from a fixed 2026-07 cutoff; stale series; gaps (section 9). |
+| 9 | Evaluation without leakage | Rolling origin for dates after the cutoff, masked-month evaluation for historical dates, final test touched once (section 8). |
+| 10 | One model, several, or another architecture? | Decide from results. Candidates and decision rule in section 4. |
 
 ---
 
 ## 1. Understanding of the intended system
 
-**[OWNER]** One model and one farmer-facing workflow that estimates a commodity price for a date chosen by the farmer:
-- a historical date (example: 15 June 2022),
-- the current date (example: 24 December 2026),
-- a future date (example: 25 January 2027), at most six months ahead.
+**[CONFIRMED]** A farmer selects a location, a commodity, a price type and a date. The model estimates the commodity price for the selected date using patterns learned from historical data.
 
-**[OWNER]** The model learns relationships across dates, years, commodities and markets. It estimates prices; it does not retrieve recorded prices. The date picker must not be limited to the 15th.
+**[CONFIRMED]** Historical, current-date and future dates (up to six months after the current date) use the same workflow. For historical dates the system estimates the price with the model. It does not retrieve a recorded price and present it as the prediction.
 
-**[OWNER]** Inputs, in order: District, Market (filtered by district), Category, Commodity (filtered by category), Unit (automatic), Price type (where available), Date (calendar picker). The website reads the current date itself.
+**[CONFIRMED]** Inputs, in order: District, Market (filtered by district), Category, Commodity (filtered by category), Unit (automatic), Price type (Retail or Wholesale where available), Date (calendar date picker). The website reads the current date. The farmer selects the target date. Any calendar date can be selected, not only the 15th.
 
-**[OWNER]** Constraints: use the existing WFP dataset for development and evaluation; no mandatory dataset-update process; no assumption of external weather, fuel or economic data; no invented observations; no change to the original dataset.
-
-**[ASSUMPTION]** "Six months ahead" means six months after the current date, as in the earlier confirmed example (a December request may reach June). The exact edge rule is an owner decision (section 11).
-
-**[ASSUMPTION]** Scope remains food commodities only, as previously confirmed.
+**[CONFIRMED]** Scope: all food commodities (processed and unprocessed), all markets in the dataset including refugee-settlement markets, `Maize` and `Maize (white)` kept separate. No mandatory external data and no dataset refresh. The dataset is not modified.
 
 ---
 
-## 2. What this changes in earlier project documents
+## 2. Changes from v1 of this report
 
-This brief differs from the earlier documents in four ways. The report below follows the brief. The documents themselves have **not** been edited in this task (section 10 lists the edits needed).
-
-1. **Historical dates are now required.** `PROJECT_REQUIREMENTS.md` v2 stated that estimation of past months was not requested.
-2. **Any calendar date is selectable.** The earlier documents assumed a forecast month.
-3. **No mandatory data update.** The roadmap's section 9 treats an update process as required for the system to stay usable.
-4. **Unified date-based model.** The earlier documents separated forecasting from estimation.
+| v1 recommendation | Confirmed decision | v2 treatment |
+|---|---|---|
+| Show the recorded value for historical months that have one | Historical dates must be model estimates, not retrieved records | The model estimate is the output. Honest evaluation uses hidden months, and cross-fitting is proposed (section 7.2) |
+| Snap every date to its month | Any date selectable; limitations documented; no silent restriction to monthly selections | Picker unrestricted. The monthly basis is stated beside the result. A day-varying alternative is described (section 7.1) |
+| Cap forecasts at a validated lead range of 12 months; "data out of date" state | Do not shorten the horizon because of the last observation date; evaluate reliability by horizon | No cap. Reliability labels by distance, evaluated to 24 months as far as samples allow (section 7.4) |
+| Regime router with specialised estimators as the recommended architecture | Do not assume one or several models; decide by experiment | Architecture candidates and decision rule (section 4) |
+| Optional or required refresh | No refresh requirement | Not part of the plan |
+| `Maize` versus `Maize (white)` open | Kept separate | Confirmed |
+| End of the sixth month as the last allowed date | Up to six months from the current date | Date arithmetic is the working rule; the alternative is open (O3) |
 
 ---
 
@@ -98,7 +89,7 @@ For target months from 2023 on, the values are close (1 month 5.6%, midpoint 4.9
 
 What this shows:
 - Monthly prices are noisy. Interpolating between neighbours is only slightly better than carrying the previous month (4.6% against 5.6%).
-- A day-level distinction inside a month is far smaller than this month-scale noise and cannot be tested (all records are the 15th).
+- Any day-level distinction inside a month would be small next to this month-scale noise, and it cannot be tested (all records are the 15th).
 - Naive forecasts at 6 to 12 months differ from the realised price by 15% to 22% (median). A model must beat these numbers to be useful, and the room for improvement is unknown.
 - The same month a year earlier is **not** a good predictor by itself (21.9%), because year-to-year level changes are large.
 
@@ -119,8 +110,8 @@ Method: within each series-year with at least 9 recorded months, log price minus
 
 What this shows:
 - There is a seasonal pattern in the cereals and beans (lowest in January to March, highest between May and July in the pooled averages), of the same order as within-year noise.
-- The pattern is **unstable**: in many years its correlation with the average pattern is near zero or negative. The owner's idea (learn January from earlier Januaries) is sound, but the evidence suggests seasonal features will help modestly and unevenly, and not as a stand-alone predictor.
-- Processed or imported-type commodities (vegetable oil, cassava flour) show weaker seasonality.
+- The pattern is **unstable**: in many years its correlation with the average pattern is near zero or negative. The confirmed idea (learn a January estimate from earlier Januaries) is sound, but the evidence suggests seasonal features will help modestly and unevenly, and will not work as a stand-alone predictor.
+- Vegetable oil and cassava flour show a weaker seasonal range than the cereals and beans.
 - These are pooled descriptive averages. They do not explain causes and are not model results.
 
 ### 3.5 Earlier verified facts that still apply
@@ -131,220 +122,191 @@ What this shows:
 
 ---
 
-## 4. Recommended architecture
+## 4. Architecture: decided by experiment
 
-### 4.1 Answer to "unified or specialised?" (question 10)
+**[CONFIRMED]** Do not assume that one model, or several specialised models, must be used. The final architecture must support the seven-input workflow for historical, current and future dates.
 
-| Option | Strengths | Weaknesses | Verdict |
+### 4.1 Why the question is real, from the evidence
+**[VERIFIED]** (section 3.3) The error of simple references differs a lot with the information available: about 5% (median) when a month is bracketed by neighbouring records, against 15% to 22% when prices are six to twelve months apart. A model has to handle both situations. A single model can do it only if it knows which situation it is in, and it must not be scored on one pooled figure that hides the difference. This is a hypothesis to test, not a design decision.
+
+### 4.2 Candidates
+
+| Candidate | Description | Strengths | Risks |
 |---|---|---|---|
-| A. One model, date as a feature, trained on all records | Simple. Matches the brief literally | A model fitted on every month will mostly reproduce the recorded prices it was trained on, so a historical "estimate" is in-sample and cannot be evaluated honestly. It also cannot tell "I have records on both sides" from "I only have the past". Forecast skill would be hidden inside an average dominated by easy cases | **Not recommended** |
-| B. One interface and pipeline, regime router, specialised estimators sharing one feature framework | Each regime has its own information set, metrics and support rules. Honest evaluation. One farmer workflow, as required | More components to maintain | **Recommended** |
-| C. One model trained with random masking and availability flags (distance to the nearest earlier and later record) | Single set of weights. Learns both regimes | Harder to diagnose; mask design is a leakage risk; pooled loss mixes easy and hard cases | **Test as an experiment against B**, adopt only if it matches B in every regime |
-| D. Per-series statistical models (state-space or ETS) as the system | Naturally handle gaps. Smoothing, filtering and forecasting come from the same model | 360 short, irregular series with no cross-series learning. The brief asks for learning across commodities and markets | Use as a **comparator**, not the main system |
+| U | One pooled model with position and availability features (distance to the latest earlier record and to the next later one, if any), trained with masking so it sees both situations | One set of weights; simple interface | Mask design can leak; pooled loss mixes easy and hard cases |
+| S | Separate models for dates bracketed by records and for dates after the latest record | Each trained and tuned for its own information | More components |
+| H | A shared base model with specialised adjustments | Shares seasonal and identity learning | Complexity |
+| Scope variants | Global across series, per commodity (and price type), per series (time-series models) | Per-commodity keeps `Maize` and `Maize (white)` patterns apart | Short series; irregular gaps |
 
-Why the regimes differ **[VERIFIED reasoning, with evidence from 3.2 and 3.3]**:
-- A historical month with records on both sides can use both neighbours. A future month can use only the past.
-- The naive error differs: about 5% for a one-month gap (midpoint), 15% to 22% at 6 to 12 months.
-- Reporting one pooled accuracy figure would hide this.
+### 4.3 Decision rule **[RECOMMENDED]**
+All candidates use the same features, folds and metrics. The criteria are written before the final test: accuracy in each date case and distance, reliability labelling, simplicity, and ability to serve the seven-input workflow. If results are close, the simpler candidate is chosen. The farmer-facing workflow does not change whichever candidate wins.
 
-### 4.2 Components **[RECOMMENDED]**
+### 4.4 Interface contract (independent of the architecture)
 ```
-Farmer inputs (unchanged: District → Market → Category → Commodity → Unit → Price type → Date)
+Seven inputs (District → Market → Category → Commodity → Unit → Price type → Date)
         │
         ▼
-Series lookup (market, commodity, price type) → series history, first month, last month,
-                                               data cutoff D, support table
+Series lookup (market, commodity, price type) and support table
         │
         ▼
-Date handling: server date R (Africa/Kampala) → allowed dates → target month T
+Date → target month T and date case (historical, current, future);
+       distance from the latest data (lead k, staleness s) or gap length
         │
         ▼
-Regime router
-   ├─ T before the series' first record ............ unsupported (no back-casting)
-   ├─ T in the series' span, month has a record .... recorded value shown (see Q1, section 11)
-   ├─ T in the series' span, no record, both sides .. Estimator G (gap-fill / historical)
-   ├─ T after the series' last record, T ≤ D ........ Estimator F (forecast, stale tail)
-   ├─ T after D, within validated lead range ......... Estimator F (forecast)
-   └─ T beyond the validated range or beyond R+6 months ... not offered
+Selected architecture → estimate (UGX per unit)
         │
         ▼
-Output: estimate (UGX per unit), month it refers to, regime label,
-        latest actual record date, data cutoff D, error/uncertainty if validated, warnings
+Output: estimate, month it refers to, date case, latest actual record date,
+        data cutoff, reliability label and validated error, interval if validated, warnings
 ```
-- The **support table** (series × regime × lead or gap length → model, validated error, reliability state) is generated by the evaluation. The interface reads it, so it cannot offer what was not evaluated. This is the existing design, extended with regimes.
-- Shared code: data cleaning, series definition, feature builders (with an "information cutoff" argument), metric functions.
-- A "nowcast" (current date) is not a separate model; it is a forecast at a short lead (section 7.2).
 
 ---
 
 ## 5. Recommended modelling approach
 
 ### 5.1 Common choices **[RECOMMENDED]**
-- **Unit of time:** the calendar month. Series key (market_id, commodity_id, pricetype); unit is constant within a series **[VERIFIED]**. Retail and Wholesale are never mixed.
-- **Target:** compare log price, and log ratio to an anchor (a recent or same-month-previous-year price). Report errors in UGX per unit. Reason: tree models cannot extrapolate beyond the training price range, and nominal prices trend up. A level target alone would fail on 2027 dates.
-- **Pooled training** across series with identity features (commodity, market, district, price type), so short series borrow strength from long ones. Evaluate per-commodity models as an alternative.
-- **Information only from the dataset** (prices, dates, market attributes). No external data is assumed.
+- **Unit of time:** the calendar month. Series key (market_id, commodity_id, pricetype); unit constant within a series **[VERIFIED]**. Retail and Wholesale are never mixed. `Maize` and `Maize (white)` keep separate identities.
+- **Target:** compare log price, and log ratio to an anchor (an earlier record or the same month a year earlier). Report errors in UGX per unit. Tree models do not extrapolate beyond the training price range, and nominal prices trend upward.
+- **Pooled training** across series with identity features, so short series borrow strength from long ones; compare with per-commodity models.
+- **Information only from the dataset.** No external data is required or assumed.
 
-### 5.2 Estimator G (historical gap-fill)
-Information available: records before and after the target month in the same series, and records of other series in the same month (same commodity in other markets, other commodities in the same market).
-- Baselines: linear interpolation in log price; interpolation adjusted by the seasonal profile; "same commodity, nearby markets, same month" level transfer.
-- Models: Linear Regression, Random Forest, Gradient Boosting, XGBoost on features from both neighbours, distance to each neighbour, seasonal terms and cross-series values.
-- Comparator: state-space (local level plus seasonal) smoothing per series, where there are enough records.
+### 5.2 Models
+**[CONFIRMED list]** naive and seasonal-naive baselines; Linear Regression; Decision Tree Regressor; Random Forest Regressor; Gradient Boosting; XGBoost if justified; suitable time-series models where feasible.
 
-Caution: cross-series same-month values are legitimate here, because the farmer is asking about a past month and those values exist. They must be excluded for forecasting (not known at the cutoff). Near-duplicate series (Retail and Wholesale of the same market and commodity; `Maize` and `Maize (white)`; refugee settlements that share commodities and dates) must be handled as groups so that a "neighbour" does not simply reveal the target.
+**[RECOMMENDED]** details:
+- Baselines: last value; same month last year; mean of the same month over earlier years; seasonal naive with drift; linear interpolation in log price for bracketed dates.
+- Linear Regression with month terms and series effects (interpretable reference); Decision Tree as a diagnostic reference; Random Forest, Gradient Boosting and XGBoost as the pooled non-linear candidates. XGBoost is justified for tabular data with many missing lags, and kept or dropped on results.
+- ETS or state-space (local level plus seasonal) per series where there are enough records and few gaps. State-space models handle missing months naturally. They are comparators, because they do not learn across series.
+- Direct versus recursive strategies for dates after the cutoff. Direct is the default hypothesis because recursion compounds errors at long distances.
+- Deep sequence models are not a priority: with 360 short, irregular series and noise of this size there is no evidence they would justify their complexity. This is not excluded by the evidence, only deprioritised.
 
-### 5.3 Estimator F (forecast and nowcast)
-Information available: records at or before the cutoff only.
-- Baselines (mandatory): last value; seasonal naive; same-month mean over prior years; drift variants.
-- Models: Linear Regression (with month terms and series effects), Decision Tree (diagnostic reference), Random Forest, Gradient Boosting, XGBoost. XGBoost is justified for pooled tabular data with many missing lags, and is kept or dropped on results.
-- Comparator: ETS or state-space per series where there are enough records and few gaps.
-- Strategy: direct (lead as an input, or one model per lead) versus recursive. Direct is the default recommendation because recursion compounds errors and the leads of interest (6 to 12) are long. Compare both.
-- Not recommended as a priority: deep sequence models. With 360 short irregular series and noise of this size, there is no evidence they would justify their complexity; they are not excluded by the evidence, only deprioritised.
+### 5.3 Uncertainty **[RECOMMENDED]**
+Intervals from held-out residuals by date case and distance or gap length (empirical quantiles, conformal-style calibration, or quantile loss). Shown only if empirical coverage is close to the stated level. Otherwise the validated typical error is shown and the interface says no interval is available. Expect wide intervals at long distances.
 
-### 5.4 Uncertainty **[RECOMMENDED]**
-Intervals from out-of-sample residuals, by regime and by lead or gap length (empirical quantiles, conformal-style calibration, or quantile loss in boosting). Shown only if empirical coverage on held-out data is close to the stated level. Otherwise show the validated typical error and say no interval is available. Given 3.3, expect wide intervals at long leads.
-
-### 5.5 Expectation management
-The evidence in 3.3 and 3.4 means a model may only modestly improve on the baselines at long leads. That is a legitimate academic outcome if reported honestly and handled by the support table.
+### 5.4 Expectation management
+The evidence in sections 3.3 and 3.4 means the model may improve only modestly on the baselines at long distances. That is a legitimate academic outcome if reported honestly and carried into the reliability labels.
 
 ---
 
 ## 6. Date feature engineering
 
-### 6.1 What the date is, in this dataset
-- The dataset has monthly records, all on the 15th **[VERIFIED]**. The date therefore reduces to a **month index**: t = 12 × (year − 2006) + (month − 1).
-- The farmer's calendar date is mapped to a target month T. Day of month does not enter the model.
+### 6.1 What the date is in this dataset
+All records are dated the 15th **[VERIFIED]**, so for modelling the date is a **month index** t = 12 × (year − 2006) + (month − 1). The farmer's calendar date selects a target month T. Day of month is not a feature: it is constant in training and has no information.
 
-### 6.2 Features of the target month T (known in advance)
-
+### 6.2 Features of the target month (known in advance)
 | Feature | Notes |
 |---|---|
-| Month of year, plus sine and cosine encoding | Core seasonal feature. Linear models need sin/cos or month indicators; trees can use either |
-| Quarter | Redundant with month, optional |
-| Calendar year | **Use with care.** Trees cannot extrapolate to 2027. Prefer level and trend features. Test with and without |
-| Time index t | Same caution |
+| Month of year, sine and cosine | Core seasonal feature |
+| Quarter | Optional |
+| Calendar year, time index | Use with care. Trees cannot extrapolate to later years. Test with and without |
 | Months since the series' first record | Series maturity |
-| Season indicators defined from the data | Derived from the seasonal profile, not hard-coded rainy or harvest seasons, which would need outside information that the brief says not to assume |
+| Seasonal indicators | Derived from the data's own seasonal profile. Not hard-coded rainy or harvest seasons, which would need outside information |
 
-### 6.3 Position relative to the information (regime-specific)
-
-| Feature | G | F |
+### 6.3 Position and information
+| Feature | Historical, bracketed | After the latest record or after the cutoff |
 |---|---|---|
-| Months to the previous record and next record | yes | previous only |
-| Previous and next recorded prices (log) | yes | previous only |
-| Lead from the data cutoff, and staleness of the series | n/a | yes |
-| Prices 12, 24, 36 months before T, and neighbours T−13, T−11 | yes (if recorded) | yes, only if dated at or before the cutoff. For lead ≤ 12 the T−12 value is always at or before the cutoff |
-| Seasonal profile (per series or per commodity, from deviations from a yearly level) | yes | yes, built only from data before the cutoff |
-| Rolling mean, standard deviation, changes, volatility | around T, both sides | past only, after a shift so windows never contain T |
-| Same-month values of other series | yes (past dates only) | **no** |
+| Distance to the earlier and later records, and their prices | both | earlier only |
+| Lead from the cutoff, staleness of the series | n/a | yes |
+| Prices at T−12, T−24, T−36 and neighbours T−13, T−11 | yes if recorded | yes if at or before the information limit. For distances up to 12 months from the cutoff, T−12 is always an actual record |
+| Seasonal profile (per series, pooled per commodity) | yes | yes, from data available at the limit |
+| Rolling mean, standard deviation, changes, volatility | around T, never including T | past only, after a shift |
+| Same-month values of other series | yes, where they legitimately exist | no |
 
 ### 6.4 Learning multi-year patterns
-- The same-month features above give the model the earlier Januaries (and their neighbours).
-- The seasonal profile pools information across years. Pool across markets within a commodity to help short series, and use shrinkage where profiles disagree.
-- Given the instability in 3.4, include the number of years behind each seasonal feature so the model can discount thin profiles.
-- A 12-month change into T in the previous year captures "how last year moved over the same stretch".
+- Same-month features give the model the earlier Januaries (and their neighbours) when estimating a January date.
+- The seasonal profile pools information across years. Pool across markets within a commodity (never across `Maize` and `Maize (white)`) to help short series, with shrinkage where profiles disagree.
+- Include the number of years behind each seasonal feature so the model can discount thin profiles. **[VERIFIED]** limits: seasonal profiles are unstable across years (section 3.4).
+- The previous year's movement into T captures how last year moved over the same stretch.
 
 ### 6.5 Excluded
-`usdprice`, and any ratio of `price` to `usdprice` (derived from the target); any value after the information cutoff; the day of month (constant); `priceflag` and `currency` (constant).
+`usdprice` and any ratio of `price` to `usdprice`; any record not legitimately available for the case; day of month; `priceflag` and `currency` (constant); external data (not required).
 
 ---
 
-## 7. Historical, current and future estimation strategy
+## 7. Estimation strategy for historical, current and future dates
 
-### 7.1 Date picker rules **[RECOMMENDED; edge rules need owner decisions]**
+### 7.1 Arbitrary calendar dates **[WORKING; O1 open]**
+The picker accepts any date in the allowed window and is not restricted to the 15th or to months.
 
-| Rule | Detail |
-|---|---|
-| Selectable dates | Any calendar date inside the allowed window (not only the 15th) |
-| Mapping | A date maps to its calendar month. The output is stated as the monthly estimate for that month |
-| Earliest date | The first month with a record for the selected series. Earlier dates are disabled (back-casting is extrapolation with no evidence) |
-| Latest date | The last day of the month that is six months after the current month, and not beyond the validated lead range (7.4) |
-| Disabled dates | Shown disabled with a reason, not hidden silently |
-| Time zone | Current date from the server in the Africa/Kampala time zone (a small point, but "today" differs near midnight for UTC servers) |
+What the data permits **[VERIFIED]**: one value per series per month, always dated the 15th. The model cannot learn or be tested on price differences between days of a month. The median absolute change between consecutive monthly records is about 5.6%, which is larger than any day-level adjustment that could be justified.
 
-Why snap to the month: 25 January and 5 January 2027 cannot be told apart by any model or test, because the training data has one value per month on the 15th. A linear blend between the mid-month estimates of two adjacent months would give different numbers for different days, but it implies an accuracy that cannot be checked. With a typical month-to-month change of about 5.6% (median) it would also be small compared with the model error. The estimate for a mid-month date and for a later date in the same month should therefore be identical, and the interface should say "monthly estimate".
+Working specification:
+- The model estimates the price level for the month containing the date.
+- The interface states the basis in plain words beside the result, for example: "Estimate for January 2027. WFP prices are monthly, so this value does not change by day within the month."
+- This is a disclosed limitation. It is not a restriction on selection.
 
-Why the last allowed day is the end of the sixth month: with "exact date plus six months", 24 June 2027 would be allowed and 25 June not, although they have the same estimate.
+Alternative (owner decision O1): a smooth path through the model's mid-month estimates, so that 5 January and 25 January give different values. It produces day-to-day variation that cannot be validated and implies a precision the data does not have. For dates after the 15th it needs the next month's estimate, which may lie just beyond the six-month window. It is described here and not adopted unless the owner chooses it.
 
-### 7.2 Historical dates (before or at the data cutoff D, within the series span)
+### 7.2 Historical dates
+**[CONFIRMED]** The price shown is the model's estimate. A recorded value is not retrieved and presented as the prediction.
+
+The honest-estimation problem **[RECOMMENDED]**:
+- If the final model was fitted on a recorded month and is asked about that month, its estimate largely reproduces training data. Its closeness to the record is then not evidence of accuracy.
+- Accuracy evidence must come from months hidden from the model (section 8.3).
+- To make the displayed estimate behave like the evaluated one, estimates for historical months can be produced by **cross-fitted** models in which the month (and its group) was held out. This is the recommended default. The alternative, one model fitted on all data, is cheaper but in-sample for recorded months. Compare both in the experiments (technical question T1).
+- Whether a clearly labelled recorded observation may be shown beside a historical estimate for context is an owner decision (O2). Default: not shown.
+
+Date cases inside history:
 
 | Situation | Treatment |
 |---|---|
-| The month has a recorded value | **Show the recorded value, labelled as recorded**, rather than a model estimate. A model value for a month it was trained on is a refit, not an independent estimate. Optionally show a model value labelled "model fit" (owner decision 1) |
-| The month has no record, records exist on both sides | Estimator G. Reliability depends on the gap length (section 3.2) and on cross-series information |
-| The month is after the series' last record but ≤ D | A forecast from the last record (stale tail), by Estimator F. Labelled as a forecast |
-
-The brief says the model estimates rather than retrieves. That is right for months without records, which is what the model can add. For months with records, an estimate that disagrees with the recorded value would be a worse answer, and one that reproduces it adds nothing.
+| Month inside the series span with records on both sides | Estimate using both sides. Reliability depends on the gap length (section 3.2) |
+| Month after the series' last record but at or before the cutoff | Estimate from earlier records only. Labelled with its distance from the last record |
+| Month before the series' first record | No data basis. Shown unavailable with the reason (O4) |
 
 ### 7.3 Current date
-- **[VERIFIED]** The dataset ends in 2026-07-15. A current date of 24 December 2026 therefore lies 5 months after the cutoff (lead 5). The "current-date" estimate is a **nowcast by forecasting**.
-- It is produced by Estimator F at the lead from D. Series with an earlier last record have a longer effective distance.
-- Its accuracy cannot be better than that of the forecast model at that lead, so it must be labelled as an estimate and shown with the latest actual record date.
-- The distinction matters for the farmer: "today" is not a measured price.
+**[VERIFIED]** The dataset ends in 2026-07-15. For 24 December 2026 the model has no record for the current month: the estimate is made 5 months after the latest data. It is an estimate by forecasting, labelled as such with the latest actual record date.
 
-### 7.4 Future dates and the six-month limit
+### 7.4 Future dates and the six-month window
+**[CONFIRMED]** Dates up to six months after the current date are selectable. The window is not shortened because of the dataset's last observation date.
 
-Two limits apply together:
-1. **Product limit [OWNER]:** target month ≤ month of the current date + 6 months.
-2. **Evidence limit [RECOMMENDED]:** lead from the data cutoff k = T − D must be inside the range validated in evaluation for that series (proposed maximum K = 12, to be confirmed by results).
+| Request date | Latest selectable date (working rule: six calendar months) | Distance from the cutoff 2026-07 |
+|---|---|---|
+| 24 Dec 2026 | 24 Jun 2027 | 11 months |
+| 24 Mar 2027 | 24 Sep 2027 | 14 months |
+| 24 Dec 2027 | 24 Jun 2028 | 23 months |
 
-The allowed window is the intersection. Example for D = 2026-07, K = 12:
+With a fixed dataset the distance grows with calendar time. The response is evaluation and labelling, not removal:
+- Evaluate reliability for distances of 1 to 24 months from the information limit, as far as sample sizes allow, reporting the number of cases (technical question T3).
+- Show the label (Validated, Low reliability, Not validated at this distance) and the validated typical error for the distance. Beyond the evaluated range the estimate is shown with a prominent warning (O4).
+- Series-level support (enough history and an evaluated model) is a different matter from the date window. It decides whether a combination is offered at all.
 
-| Current date | Months offered (future) | Highest lead | Comment |
-|---|---|---|---|
-| 24 Dec 2026 | Jan to Jun 2027 | 11 | Full six months |
-| Jan 2027 | Feb to Jul 2027 | 12 | Full six months |
-| Mar 2027 | Apr to Jul 2027 | 12 | Window shortened by the evidence limit |
-| Jul 2027 | none | n/a | The current month is lead 12; no future month is validated |
-| Aug 2027 or later | none, and the current date itself is outside the validated range | ≥ 13 | Needs new data or an owner decision |
+**Genuine technical concern.** The further the target is from the latest data, the less the data can say about it, and an estimate with a warning may still mislead. The evaluation will measure how fast accuracy deteriorates. If it shows that estimates beyond some distance are no better than a seasonal naive value, the owner may want to reconsider how such results are shown. This report does not pre-empt that decision.
 
-Consequence of "no mandatory update" **[VERIFIED by arithmetic]**: with the fixed cutoff 2026-07, the tool's validated life is about one year. The owner can accept this (and state it as a limitation of the academic project), or choose an optional, non-mandatory refresh. Not offering unvalidated dates is a design requirement, not an option.
-
-Implementation notes (design only):
-- The six-month rule is computed from calendar months, not 183 days.
-- The limit is applied by the interface using the support table. The model is never asked for an unsupported date.
-- Within the allowed window, reliability still varies by series (a stale series may have fewer supported leads).
+### 7.5 Edge rule for the last date **[WORKING; O3 open]**
+The latest selectable date is the current date plus six calendar months (clamped to the end of a shorter month). Under the monthly basis, the last days of the sixth month and the days just beyond it have the same estimate. Allowing the whole sixth month is a possible alternative.
 
 ---
 
 ## 8. Evaluation methodology
 
-**[CONFIRMED earlier]** chronological splits, rolling origin, no random splitting of time series. **[RECOMMENDED]** details below.
+**[CONFIRMED]** Chronological train, validation and test splitting; rolling-origin evaluation; no random splitting of time series. Details **[RECOMMENDED]**:
 
 ### 8.1 Principle
-Evaluate **each regime separately** and report them separately: gap-fill (G), nowcast (F at short lead), forecast (F at long lead). Never pool them. Within each, report by commodity, by lead or gap length, by price type, by market group (refugee settlement or other), and the number of cases behind each figure.
+Report results separately for each date case and by distance or gap length: bracketed historical dates, historical dates after the latest record, and dates after the cutoff (current and future). Also by commodity, price type, market and market group (refugee settlement or not), with the number of cases. A single pooled figure would hide the differences shown in section 3.3.
 
-### 8.2 Forecast regime (F): rolling origin
-- Origins are calendar months. At origin O, use only records at or before O. Targets are actual records at O+1 … O+12.
-- Training cases for a given origin must have target months at or before O. Using cases whose target is later is a leak at long leads.
-- Tuning on a validation block of target months. Final test: the last 12 target months, scored once after the selection rule is frozen. Split dates fixed in advance (owner decision 5 in the earlier list).
-- Baselines at every origin and lead: last value, seasonal naive, same-month mean, drift.
-- Results by lead, with emphasis on leads 5 to 12, which are what a request in late 2026 needs.
+### 8.2 Dates after the cutoff: rolling origin
+- Origins are calendar months. At origin O only records at or before O are used.
+- Training cases for an origin have targets at or before O. Using cases whose target is later is a leak at long distances.
+- Targets are records 1 to 24 months after the origin, as far as samples allow. Emphasis on distances 5 to 11 (the confirmed example) and the full range.
+- Baselines at every origin and distance.
+- Tuning on a validation block of target months. Final test: the last 12 target months, scored once after the selection rule is frozen (split dates: technical question T6).
 
-### 8.3 Historical gap-fill regime (G): masked-month evaluation
-This is not a forecasting test, so time order is not the constraint; **leakage control is**.
-- Choose recorded months, hide them from every feature and from training, and estimate them from the remaining data. This reproduces a real gap.
-- Hide months in **blocks** of 1, 2–3, 4–6, 7–12 months to match the real gap lengths in 3.2. Single random months would be too easy.
-- Models are refitted with the hidden months removed (grouped by time blocks), so no trained parameter has seen the hidden month. Hyperparameter tuning stays outside the final hidden set.
-- Group handling: when a month is hidden for a series, also hide it for its near-duplicate series (Retail and Wholesale of the same market and commodity, `Maize` and `Maize (white)`), and use series-group folds, so that a neighbour cannot reveal the answer.
-- Evaluate separately: gaps inside the series, and the stale tail (which belongs to F).
-- Never describe a masked-gap score as forecast skill, and never score a model on months it was trained on.
+### 8.3 Historical dates: masked months
+- Hide recorded months from every feature and from fitting, and estimate them from the remaining data. This reproduces a real gap. A model never gets credit for months it was trained on.
+- Hide months in **blocks** of 1, 2 to 3, 4 to 6, 7 to 12 and more than 12 months, matching the real gap structure (section 3.2), not only single random months.
+- Group masking: hide the same month for near-duplicate series (Retail and Wholesale of one market and commodity, refugee settlements that share commodities and dates, and `Maize` with `Maize (white)` where both exist), so a neighbour cannot reveal the answer. Grouping is for evaluation. It does not merge the commodities for modelling.
+- Time order is not the constraint for bracketed dates. Leakage control is.
+- Never describe a masked-month score as forecast skill.
 
-### 8.4 Current-date (nowcast) regime
-Evaluated as the forecast regime at leads 0 to 6 from the cutoff and by series staleness. Series with a record in the cutoff month are scored at lead 0.
+### 8.4 Metrics
+**[CONFIRMED]** MAE, RMSE, R² where appropriate, additional forecasting metrics. **[RECOMMENDED]** MASE, sMAPE or MAPE, bias, interval coverage and pinball loss. Report on the UGX scale. Per-commodity results are primary because pooled MAE and RMSE are dominated by high-priced commodities. R² is shown with the baseline's R². Block resampling by series and period gives uncertainty for the metrics.
 
-### 8.5 Metrics
-- **[CONFIRMED]** MAE, RMSE, R² where appropriate, plus additional metrics.
-- **[RECOMMENDED]** MASE (scaling by a seasonal naive or interpolation baseline, matching the regime), sMAPE or MAPE, bias, and interval coverage and pinball loss when intervals are produced.
-- Report on the UGX scale. Pooled MAE and RMSE across commodities are dominated by high-priced commodities; per-commodity results are the primary evidence.
-- R² is shown next to the baseline's R²; level shifts can make R² look high for a naive forecast.
-- Uncertainty of the metrics: cases from one series and one period are dependent, so use block resampling by series and by period rather than treating cases as independent.
+### 8.5 Leakage checklist
+`usdprice` and ratios built from it excluded. No feature uses a record not legitimately available for the case. Rolling windows never contain the target. Encoders and scalers are fitted on training data only. Retail and Wholesale are never mixed. Units are separate (one unit per commodity here, **[VERIFIED]**). Cross-series same-month features exist only for historical dates. Masks and group folds are generated by code and tested (roadmap section 6).
 
-### 8.6 Leakage checklist
-`usdprice` and ratios built from it are excluded. No feature uses a record after the information cutoff. Rolling windows are shifted so they never contain T. Encoders and scalers are fitted on training data only. Retail and Wholesale are never mixed. Units are separate (one unit per commodity here, **[VERIFIED]**). Cross-series same-month features exist only in G. Masks and group folds are generated by code and tested. Automated tests check timestamps, windows, splits and masks (extending the roadmap section 6).
-
-### 8.7 Selection
-The rule is written down before the final test. The choice can differ by regime, commodity and lead. A model is used for a (series, regime, lead or gap) combination only if it beats the best baseline there; otherwise the support table marks it low reliability or unsupported. No algorithm is assumed best.
+### 8.6 Selection
+The rule is written down before the final test. The choice can differ by commodity, date case and distance. A model is used for a case only if it beats the best baseline there; otherwise the reliability label is lower. No algorithm is assumed to be best.
 
 ---
 
@@ -352,67 +314,63 @@ The rule is written down before the final test. The choice can differ by regime,
 
 | # | Risk | Evidence or reasoning | Mitigation |
 |---|---|---|---|
-| 1 | False precision from a day-level date picker | All records are the 15th; month-to-month median change 5.6% **[VERIFIED]** | Snap to month; state "monthly estimate" |
-| 2 | In-sample "estimates" for recorded months overstate accuracy | A model fitted to a month it saw reproduces it | Show recorded values; evaluate only on hidden months |
-| 3 | Forecasts at leads 6 to 12 may not beat baselines | Naive differences of 15% to 22% (median); seasonal pattern unstable **[VERIFIED]** | Baselines as hard tests; honest reporting; low-reliability state |
-| 4 | Seasonal learning has little history | 39.6% of records have 12, 24 and 36-month history; refugee markets start 2020-12 **[VERIFIED]** | Pooled seasonal profiles with year counts; shrinkage |
-| 5 | Finite shelf life without new data | Cutoff 2026-07; validated lead range ends | Support table caps dates; owner chooses to accept or refresh optionally |
-| 6 | Long gaps make historical estimates unreliable | 28% of missing months are in gaps longer than 12 months **[VERIFIED]** | Gap-length-specific error; unsupported beyond a threshold |
-| 7 | Neighbour leakage in gap-fill | Near-duplicate series (Retail/Wholesale, Maize/Maize (white), refugee markets) | Group masking and group folds |
-| 8 | Level shifts and inflation (nominal UGX) | Large 12-month differences **[VERIFIED]** | Log or ratio targets; level and trend features |
-| 9 | Change in data density over time | Rows per year rise from 567 (2018) to about 5,000 (2023 to 2025) in the whole file **[VERIFIED]** | Evaluate by period and by market; check whether apparent shifts come from new markets |
+| 1 | No day-level information | All records on the 15th; median monthly change 5.6% **[VERIFIED]** | Month-level estimate disclosed beside the result |
+| 2 | Historical estimates may reproduce training data | Method property | Hidden-month evaluation; cross-fitting (T1) |
+| 3 | Long-distance estimates may be no better than baselines | Naive differences 15% to 22% at 6 to 12 months; unstable seasonality **[VERIFIED]** | Reliability labels; baselines as the hard test; honest reporting |
+| 4 | Distance grows over time because the data is fixed | Cutoff 2026-07, no refresh **[CONFIRMED]** | Reliability by distance; limitation stated |
+| 5 | Little same-month history | 39.6% of records have 12, 24 and 36-month history; refugee markets start 2020-12 **[VERIFIED]** | Pooled profiles with year counts; shrinkage |
+| 6 | Long gaps | 28% of missing months are in gaps over 12 months **[VERIFIED]** | Gap-specific error and labels |
+| 7 | Neighbour leakage | Retail/Wholesale pairs, refugee markets, Maize with Maize (white) | Group masking |
+| 8 | Level shifts and inflation | Large 12-month differences **[VERIFIED]** | Log or ratio targets; level and trend features |
+| 9 | Change in data density | Whole-file rows per year 567 (2018), 2,925 (2021), about 5,000 (2023 to 2025) **[VERIFIED]** | Evaluate by period and market |
 | 10 | Uneven coverage | Several food commodities exist only in 13 refugee markets; Rice, Plantains, Maize old and thin **[VERIFIED]** | Support table; no national claims |
-| 11 | Unknown meaning of the monthly value | **[NOT DOCUMENTED]** | Say so in outputs and the dissertation |
-| 12 | Anomalous prices | One price of 2 UGX/KG; 488 large month-to-month changes in the file **[VERIFIED]** | Investigate; results with and without flags |
-| 13 | Complexity of several estimators | Design choice | Shared features and metrics; test the unified-with-flags variant |
-| 14 | Misuse as a transaction price | Product risk | Disclaimer; show regime, record date and cutoff |
-| 15 | Clock dependence | Window depends on the server date | Pass the date explicitly in tests; use Africa/Kampala |
-| 16 | Dataset provenance unknown | Source, retrieval date, licence not documented | Owner to supply |
-
-Trade-offs of the proposed design: it is more work than one model, and a farmer sees a regime label and warnings rather than one uniform number. In return, every number shown has a validated error for its regime, and the evaluation can be defended academically.
+| 11 | Stale series | `Maize` and Rice end 2022-05; Plantains 2018-11; 54 series ended more than 12 months before the cutoff **[VERIFIED]** | Offer only with evaluation evidence (O5) |
+| 12 | Meaning of the monthly value is not documented | **[NOT DOCUMENTED]** | State it in outputs and the dissertation |
+| 13 | Anomalous prices | One price of 2 UGX/KG; 488 large month-to-month changes in the file **[VERIFIED]** | Investigate; results with and without flags |
+| 14 | Misuse as a transaction price | Product risk | Disclaimer; show date case, record date and cutoff |
+| 15 | Complexity of architecture candidates | Design choice | Same features and metrics; simplicity as a tie-break |
+| 16 | Dataset provenance unknown | Source, retrieval date and licence not documented | Owner to supply |
 
 ---
 
-## 10. Documents needing reconciliation (not edited in this task)
+## 10. Documentation alignment status
 
-| Document | Statement to revise |
+The following documents describe one system, as confirmed by the owner, and were reconciled together with this report:
+
+| Document | Alignment |
 |---|---|
-| `PROJECT_REQUIREMENTS.md` §3, §12.1 | "Estimation of past months not requested". Replace with: historical dates are required, with regimes |
-| `PROJECT_REQUIREMENTS.md` §3 input 7, §4 | Forecast date is a calendar date picker, any day, mapped to a month |
-| `PROJECT_REQUIREMENTS.md` §3 (input 7 text), §4.3 | Add the interval rule, and the historical, current and future routing |
-| `PROJECT_REQUIREMENTS.md` §4.5, `TECHNICAL_IMPLEMENTATION_ROADMAP.md` §9 | The update process is described as required; the brief says it must not be mandatory. Make it optional and document the finite shelf life |
-| `TECHNICAL_IMPLEMENTATION_ROADMAP.md` §3, §7 | Add Estimator G, masked-gap evaluation and per-regime reporting |
-| `TECHNICAL_IMPLEMENTATION_ROADMAP.md` §4 | Remove calendar day features; add relative-position features |
-| `DATA_DICTIONARY.md` §4 | State the in-scope missing-month share (17.1%) next to the whole-file figure (31%) |
-| `README.md` | Mention historical and current-date estimation |
+| `README.md` | Vision, three date cases, any date selectable, six-month window, status |
+| `docs/PROJECT_REQUIREMENTS.md` (v3) | Authoritative requirements, decisions and open items |
+| `docs/TECHNICAL_IMPLEMENTATION_ROADMAP.md` | Date cases, features, architecture experiment, evaluation, phases |
+| `docs/DATA_DICTIONARY.md` | Input 7 is Date; `Maize` and `Maize (white)` separate; optional external data |
+| `docs/audit/PROJECT57_INITIAL_AUDIT.md` | Kept intact. Addendum lists superseded recommendations |
 
 ---
 
-## 11. Decisions that need the project owner
+## 11. Open decisions
 
-1. **Recorded months.** For a historical date that has a recorded price, show the recorded value (recommended), the model estimate, or both with labels?
-2. **Day-level dates.** Snap every date to its month and say "monthly estimate" (recommended), or blend between adjacent months for display only, knowing the blend cannot be tested?
-3. **Six-month edge.** Last allowed day = end of the sixth calendar month (recommended), or exactly six months after today?
-4. **Fixed cutoff.** Accept that, with a fixed cutoff of 2026-07 and no update, forecasts become unavailable during 2027, and state it as a limitation. Or allow an optional, non-mandatory refresh.
-5. **Gaps and series ends.** Should dates inside very long gaps, or before a series' first record, be disabled (recommended) or offered with a low-reliability warning?
-6. **Maize.** Treat `Maize` and `Maize (white)` as separate commodities (current assumption), or as one product? (Still open from earlier.)
+Owner decisions (same numbering as `PROJECT_REQUIREMENTS.md` section 13.3):
+- **O1** Within-month representation of an arbitrary date. Working: monthly level, disclosed. Alternative: smooth path between mid-month estimates.
+- **O2** Show a clearly labelled recorded observation beside a historical estimate? Default: not shown.
+- **O3** Last allowed date: current date plus six calendar months (working), or the end of the sixth month.
+- **O4** Dates before a series' first record (working: shown unavailable with the reason), and dates beyond the evaluated distance (working: estimate with a warning).
+- **O5** Offering very old series (`Maize`, Rice, Plantains, markets that stopped reporting).
+- **O6** Dataset source, retrieval date and licence.
 
-Items that do not need an owner decision and will be set by evidence: maximum lead K, minimum observations per series, maximum gap length, model choice.
+Technical questions settled by experiment: T1 (how historical estimates are produced), T2 (architecture), T3 (evaluated distance range and labels beyond it), T4 (series thresholds), T5 (target definition and feature set), T6 (split dates).
 
 ---
 
 ## 12. Recommended next development steps
 
-No code is part of this task. Order of work:
+No model code is part of the current stage.
 
-1. **Reconcile the documents** listed in section 10, after the owner answers section 11 (documentation only).
-2. **Project setup:** pinned environment, `.gitignore`, folders, raw-data checksum. Record that the dataset's source is unknown.
-3. **Data scope and quality:** food scope, series catalogue (first record, last record, staleness, gap profile), anomaly table, lookup tables for the farmer inputs, a gap-length table.
-4. **Evaluation framework before models:** rolling-origin splitter, block-masking generator with group handling, metric functions, leakage tests. Run the baselines only.
-5. **Estimator F:** baselines, then the candidate models and comparators across leads 1 to 12. Compare direct and recursive, and target definitions.
-6. **Estimator G:** baselines, then candidate models across gap lengths.
-7. **Unified-with-flags experiment (option C)** against the separate estimators.
-8. **Selection, one-time test, support table, uncertainty assessment.**
-9. Only then: prediction service and farmer interface (the workflow in section 4 and the date rules in section 7), and any hosting. These come after model selection and need separate approval.
+1. Owner answers O1 to O6 where possible (O1 to O4 before any application work).
+2. **Setup:** pinned environment, `.gitignore`, folders, raw-data checksum, source and licence note.
+3. **Data scope and quality:** food scope, series catalogue (first and last record, staleness, gap profile), anomaly table, lookup tables for the seven inputs.
+4. **Evaluation framework before models:** rolling-origin splitter, block-masking generator with group handling, metrics, leakage tests. Run the baselines only.
+5. **Model and architecture comparison:** the confirmed models across date cases, distances and gap lengths. Compare U, S and H, H1 against H2, and target definitions.
+6. **Selection, one-time test, support and reliability table, uncertainty assessment.**
+7. Only then: prediction service and farmer interface following the workflow in the roadmap, after approval.
 
-Steps 4 to 8 are the academic core of the project.
+Steps 4 to 6 are the academic core of the project.

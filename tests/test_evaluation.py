@@ -24,11 +24,22 @@ def test_split_is_chronological_and_leak_free():
 
 
 def test_baselines():
-    table = add_baseline_predictions(small_table())
+    full = small_table()
+    table = add_baseline_predictions(full, full)
     assert (table["pred_naive_last"] == table["price_now"]).all()
     # price at month i is 100 + i, so the same month one year before the target is (target price - 12)
     horizon_one = table[table["horizon"] == 1].dropna(subset=["pred_seasonal_naive"])
     assert np.allclose(horizon_one["pred_seasonal_naive"], horizon_one["target_price"] - 12)
+
+
+def test_drift_baseline_uses_training_rows_only():
+    table = small_table()
+    train = table[table["horizon"] == 1].head(10)
+    other = table.tail(5)
+    result = add_baseline_predictions(other, train)
+    average = train["target_log_change"].mean()
+    one = result[result["horizon"] == 1]
+    assert np.allclose(one["pred_naive_drift"], one["price_now"] * np.exp(average))
 
 
 def test_error_scores_known_values():
@@ -51,7 +62,8 @@ def test_scores_table_and_skill():
         "market_id": np.arange(n) % 20, "commodity_id": 1, "pricetype": "Retail", "horizon": 1 + np.arange(n) % 2,
         "target_price": actual,
         "pred_naive_last": actual + rng.normal(0, 150, n), "pred_seasonal_naive": actual + rng.normal(0, 200, n),
-        "pred_same_month_mean": actual + rng.normal(0, 200, n), "pred_good_model": actual + rng.normal(0, 50, n),
+        "pred_same_month_mean": actual + rng.normal(0, 200, n),
+        "pred_naive_drift": actual + rng.normal(0, 160, n), "pred_good_model": actual + rng.normal(0, 50, n),
     })
     table = scores_table(df, ["pred_naive_last", "pred_good_model"], by="horizon")
     assert set(table["group"]) == {1, 2} and {"MAE", "RMSE", "R2"} <= set(table.columns)

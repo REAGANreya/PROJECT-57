@@ -10,7 +10,7 @@ TRAIN_END = pd.Period("2024-07", "M")
 VALIDATION_END = pd.Period("2025-07", "M")
 TEST_END = pd.Period("2026-07", "M")
 
-BASELINES = ["naive_last", "seasonal_naive", "same_month_mean"]
+BASELINES = ["naive_last", "naive_drift", "seasonal_naive", "same_month_mean"]
 SERIES_ID = ["market_id", "commodity_id", "pricetype"]
 
 
@@ -28,15 +28,19 @@ def chronological_split(table, train_end, evaluation_end):
     return train.copy(), evaluation.copy()
 
 
-def add_baseline_predictions(table):
-    """Three simple forecasting rules, in UGX per unit. Any model should have to beat these.
+def add_baseline_predictions(table, train):
+    """Simple forecasting rules, in UGX per unit. Any model should have to beat these.
 
     naive_last       the latest price stays the same
+    naive_drift      the latest price grows by the average growth seen in the TRAINING rows
+                     (for the same horizon), which captures the general rise of nominal prices
     seasonal_naive   the price of the same calendar month one year earlier
     same_month_mean  the average of the same calendar month one and two years earlier
     """
     table = table.copy()
+    average_log_change = train.groupby("horizon")["target_log_change"].mean()
     table["pred_naive_last"] = table["price_now"]
+    table["pred_naive_drift"] = table["price_now"] * np.exp(table["horizon"].map(average_log_change))
     table["pred_seasonal_naive"] = table["price_now"] * np.exp(table["same_month_1y_rel"])
     table["pred_same_month_mean"] = table["price_now"] * np.exp(table["same_month_mean_rel"])
     return table

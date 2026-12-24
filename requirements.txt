@@ -6,3 +6,6 @@
 # (for example pandas, numpy, scikit-learn, xgboost, statsmodels).
 # They are intentionally not listed yet: nothing in this repository imports them,
 # and unpinned or untested requirements would be misleading.
+#
+# Optional, for interactive use only (not needed to run the code, tests or notebooks):
+#   jupyter   (notebooks can be executed without it: python -m project57.nbexec <notebook>)

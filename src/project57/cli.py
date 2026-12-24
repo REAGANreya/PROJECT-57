@@ -20,10 +20,14 @@ def main(argv: list[str] | None = None) -> int:
     for name, help_text in (
         ("prepare", "validate the raw data, apply the scope, write quality outputs"),
         ("baselines", "evaluate naive baselines (no models are trained)"),
+        ("ml-experiment", "train candidate models chronologically and write validation predictions"),
+        ("ml-ablation", "feature and target ablations on a model subset"),
     ):
         p = sub.add_parser(name, help=help_text)
         p.add_argument("--config", default="configs/experiment_default.json")
         p.add_argument("--out", required=True, help="output directory")
+        if name in ("ml-experiment", "ml-ablation"):
+            p.add_argument("--force", action="store_true", help="recompute even if cached results match")
         if name == "baselines":
             p.add_argument("--allow-test", action="store_true",
                            help="also evaluate the protected test period (final evaluation only)")
@@ -39,6 +43,17 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({k: summary[k] for k in (
             "data_cutoff_month", "n_series", "n_anomaly_flags", "anomaly_flags_by_rule")}, indent=2))
         return 0 if data.validation.ok else 1
+
+    if args.command == "ml-experiment":
+        from .ml.experiment import run_experiment
+        summary = run_experiment(data, cfg, args.out, force=args.force)
+        print(f"{summary['n_validation_cases']} validation cases; models: {', '.join(summary['models'])}")
+        return 0
+
+    if args.command == "ml-ablation":
+        from .ml.ablation import run_ablations
+        run_ablations(data, cfg, "data/interim/ablations", Path(args.out) / "ablation_summary.json", force=args.force)
+        return 0
 
     metadata = run_metadata(cfg, data)
     periods = list(cfg.forecast_periods)

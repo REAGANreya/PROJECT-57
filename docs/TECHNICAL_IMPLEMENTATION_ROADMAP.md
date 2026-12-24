@@ -6,6 +6,10 @@ This is a plan. Nothing here has been implemented, trained or deployed. Labels (
 
 ---
 
+## Implementation status
+
+Phases 1 to 5 have been started in code (`src/project57`), tests and notebooks: data preparation and quality outputs; the evaluation framework with baselines and leakage tests; EDA; 54 features; and a first comparison of seven candidate models and two baselines on the validation period (`docs/ML_EXPERIMENT_RESULTS.md`). **No architecture and no final model have been selected.** The comparison used from-scratch model implementations, three refit cutoffs and a single validation year; the architecture candidates U, S and H (section 5) and the hidden-month (historical) models have not yet been compared with learned models, and the daily date-mapping layer is not implemented. Section 7.1's test period remains unused.
+
 ## 1. Principles
 
 1. **[CONFIRMED]** Raw data is preserved. Cleaning, feature engineering, training and evaluation are separate stages.

@@ -49,6 +49,7 @@ class ExperimentConfig:
     masked_blocks_per_series: int
     masked_period: str
     group_families: dict[str, str]
+    ml: dict[str, Any]
 
     @property
     def sha256(self) -> str:
@@ -120,6 +121,7 @@ def parse_config(raw: dict[str, Any]) -> ExperimentConfig:
         masked_blocks_per_series=int(_require(me, "blocks_per_series_per_length", "masked_eval")),
         masked_period=str(me["period"]),
         group_families=dict(_require(me, "group_families", "masked_eval")),
+        ml=dict(raw.get("ml", {})),
     )
 
 

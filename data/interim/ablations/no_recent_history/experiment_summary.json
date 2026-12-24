@@ -1,0 +1,449 @@
+{
+ "metadata": {
+  "experiment_name": "baselines_provisional_v1",
+  "config_sha256": "6f6245b32e318bb85cbd13f064fcf2329920d2cdc4d5c0a5dfc065d8856f6537",
+  "data_sha256": "d61552b3e9f5c65435386733a1fdd0c2061923842547e0b2d98f377f60b7bc10",
+  "data_cutoff_month": "2026-07",
+  "seed": 57,
+  "python": "3.11.15",
+  "platform": "Linux-6.1.193-244.421.amzn2023.x86_64-x86_64-with-glibc2.34",
+  "git_commit_of_code": "7b37ddf6341a8cb518ba913cc7b0321246f1df7e",
+  "code_or_config_has_uncommitted_changes": true,
+  "periods": {
+   "train_end": "2024-07",
+   "validation_end": "2025-07",
+   "test_end": "2026-07",
+   "note": "split dates are provisional (technical decision T6)"
+  },
+  "n_series_evaluated": 360,
+  "flagged_records_excluded": false,
+  "ml": {
+   "cutoffs": [
+    "2022-07",
+    "2023-07",
+    "2024-07"
+   ],
+   "train_sample": 20000,
+   "target_mode": "ratio_last",
+   "feature_groups": [
+    "calendar",
+    "position",
+    "same_month",
+    "seasonal_profile",
+    "density",
+    "identity"
+   ],
+   "seasonal_years": 5,
+   "same_month_years": 3,
+   "pred_clip": 2.5,
+   "inner_validation_months": 6,
+   "n_jobs": 8,
+   "models": {
+    "ridge": {
+     "alphas": [
+      1e-06,
+      1e-05,
+      0.0001,
+      0.001,
+      0.01,
+      0.1,
+      1.0
+     ]
+    },
+    "random_forest": {
+     "n_estimators": 100,
+     "max_depth": 12,
+     "min_samples_leaf": 20,
+     "max_features": 0.33
+    },
+    "gradient_boosting": {
+     "n_estimators": 150,
+     "learning_rate": 0.06,
+     "max_depth": 4,
+     "min_samples_leaf": 40,
+     "subsample": 0.7,
+     "colsample": 0.6
+    }
+   },
+   "ablation": {
+    "train_sample": 20000,
+    "models": [
+     "ridge",
+     "random_forest",
+     "gradient_boosting"
+    ],
+    "variants": {
+     "full": {},
+     "no_seasonal_features": {
+      "drop_groups": [
+       "calendar",
+       "same_month",
+       "seasonal_profile"
+      ]
+     },
+     "no_recent_history": {
+      "drop_groups": [
+       "history",
+       "rolling",
+       "trend"
+      ]
+     },
+     "no_identity": {
+      "drop_groups": [
+       "identity"
+      ]
+     },
+     "with_time_index": {
+      "add_groups": [
+       "time_index"
+      ]
+     },
+     "level_target": {
+      "target_mode": "level_log"
+     }
+    }
+   }
+  }
+ },
+ "n_validation_cases": 80122,
+ "models": [
+  "ridge",
+  "random_forest",
+  "gradient_boosting"
+ ],
+ "baselines": [
+  "naive_last",
+  "seasonal_naive",
+  "same_month_mean",
+  "seasonal_naive_yoy_adjusted"
+ ],
+ "features": [
+  "month_sin",
+  "month_cos",
+  "lead",
+  "staleness",
+  "log_last",
+  "sm_rel_latest",
+  "sm_rel_mean",
+  "sm_years",
+  "py_move",
+  "has_py_move",
+  "seas_target",
+  "seas_delta",
+  "seas_n",
+  "n_records",
+  "density_12",
+  "density_24",
+  "months_since_first",
+  "commodity_50",
+  "commodity_51",
+  "commodity_52",
+  "commodity_65",
+  "commodity_67",
+  "commodity_73",
+  "commodity_74",
+  "commodity_76",
+  "commodity_96",
+  "commodity_147",
+  "commodity_171",
+  "commodity_185",
+  "commodity_291",
+  "commodity_758",
+  "commodity_765",
+  "commodity_900",
+  "is_wholesale",
+  "is_refugee_settlement",
+  "latitude",
+  "longitude"
+ ],
+ "n_features": 37,
+ "training_samples": {
+  "2022-07": 20000,
+  "2023-07": 20000,
+  "2024-07": 20000
+ },
+ "predictions_clipped": {
+  "ridge": 0,
+  "random_forest": 0,
+  "gradient_boosting": 0
+ },
+ "seconds": {
+  "feature_building": 7.2,
+  "model_fitting_wall_clock": 57.7
+ },
+ "model_info": {
+  "ridge": {
+   "2023-07": {
+    "n_train": 20000,
+    "inner_validation_mae_log": {
+     "1e-06": 0.2459,
+     "1e-05": 0.2459,
+     "0.0001": 0.24588,
+     "0.001": 0.24566,
+     "0.01": 0.24384,
+     "0.1": 0.23817,
+     "1.0": 0.24106
+    },
+    "alpha": 0.1,
+    "n_nonzero_coefficients": 37,
+    "coefficients_standardised": {
+     "log_last": -0.14597,
+     "sm_rel_mean": 0.11335,
+     "is_refugee_settlement": 0.07272,
+     "commodity_96": 0.06489,
+     "seas_target": -0.04517,
+     "commodity_185": -0.03806,
+     "commodity_51": -0.03708,
+     "staleness": 0.0345,
+     "seas_delta": 0.03376,
+     "lead": 0.02828,
+     "commodity_291": -0.02766,
+     "commodity_171": 0.02724,
+     "is_wholesale": -0.02697,
+     "commodity_67": -0.02599,
+     "density_12": -0.02248,
+     "commodity_50": 0.02134,
+     "commodity_758": -0.02032,
+     "commodity_765": -0.01857,
+     "commodity_52": 0.01701,
+     "commodity_65": -0.01408
+    },
+    "seconds": 10.0
+   },
+   "2022-07": {
+    "n_train": 20000,
+    "inner_validation_mae_log": {
+     "1e-06": 0.30831,
+     "1e-05": 0.30831,
+     "0.0001": 0.30832,
+     "0.001": 0.30839,
+     "0.01": 0.30904,
+     "0.1": 0.31398,
+     "1.0": 0.32094
+    },
+    "alpha": 1e-06,
+    "n_nonzero_coefficients": 37,
+    "coefficients_standardised": {
+     "log_last": -0.28976,
+     "commodity_96": 0.15598,
+     "sm_rel_mean": 0.10919,
+     "commodity_51": -0.08568,
+     "commodity_67": -0.08424,
+     "commodity_50": 0.05885,
+     "commodity_52": 0.04961,
+     "sm_rel_latest": -0.04592,
+     "is_refugee_settlement": 0.04567,
+     "is_wholesale": -0.043,
+     "seas_n": 0.04283,
+     "n_records": -0.04116,
+     "commodity_65": -0.03803,
+     "staleness": 0.03167,
+     "seas_target": -0.02778,
+     "density_12": -0.02663,
+     "commodity_74": -0.02606,
+     "seas_delta": 0.02584,
+     "commodity_147": -0.02579,
+     "commodity_73": 0.02387
+    },
+    "seconds": 10.1
+   },
+   "2024-07": {
+    "n_train": 20000,
+    "inner_validation_mae_log": {
+     "1e-06": 0.24944,
+     "1e-05": 0.24944,
+     "0.0001": 0.24945,
+     "0.001": 0.24962,
+     "0.01": 0.25138,
+     "0.1": 0.26377,
+     "1.0": 0.2793
+    },
+    "alpha": 1e-06,
+    "n_nonzero_coefficients": 37,
+    "coefficients_standardised": {
+     "log_last": -0.31101,
+     "sm_rel_mean": 0.14226,
+     "commodity_96": 0.14065,
+     "commodity_171": 0.1182,
+     "commodity_67": -0.07672,
+     "commodity_291": -0.07511,
+     "sm_rel_latest": -0.0714,
+     "is_refugee_settlement": 0.06753,
+     "commodity_51": -0.06601,
+     "commodity_50": 0.05476,
+     "commodity_185": -0.05365,
+     "is_wholesale": -0.04725,
+     "commodity_65": -0.04189,
+     "commodity_52": 0.0328,
+     "months_since_first": 0.03125,
+     "seas_target": -0.03075,
+     "commodity_765": -0.03051,
+     "commodity_758": -0.03041,
+     "py_move": 0.02934,
+     "staleness": 0.02622
+    },
+    "seconds": 8.5
+   }
+  },
+  "random_forest": {
+   "2024-07": {
+    "n_train": 20000,
+    "importance": {
+     "sm_rel_mean": 0.29915,
+     "log_last": 0.17215,
+     "lead": 0.06411,
+     "sm_rel_latest": 0.05152,
+     "months_since_first": 0.05009,
+     "seas_target": 0.03576,
+     "n_records": 0.03225,
+     "seas_delta": 0.02379,
+     "longitude": 0.02327,
+     "density_24": 0.02289,
+     "latitude": 0.02282,
+     "staleness": 0.0228,
+     "commodity_67": 0.01817,
+     "has_py_move": 0.01626,
+     "density_12": 0.01577,
+     "month_sin": 0.01352,
+     "month_cos": 0.01188,
+     "seas_n": 0.01124,
+     "commodity_147": 0.01067,
+     "py_move": 0.01061
+    },
+    "seconds": 56.1
+   },
+   "2023-07": {
+    "n_train": 20000,
+    "importance": {
+     "sm_rel_mean": 0.25536,
+     "log_last": 0.15016,
+     "months_since_first": 0.07926,
+     "lead": 0.0686,
+     "sm_rel_latest": 0.05581,
+     "n_records": 0.04589,
+     "seas_target": 0.03376,
+     "seas_delta": 0.03215,
+     "density_24": 0.02827,
+     "latitude": 0.02232,
+     "staleness": 0.02223,
+     "longitude": 0.0216,
+     "density_12": 0.02128,
+     "commodity_147": 0.02071,
+     "commodity_51": 0.014,
+     "month_sin": 0.01375,
+     "month_cos": 0.01192,
+     "seas_n": 0.01171,
+     "has_py_move": 0.01147,
+     "is_refugee_settlement": 0.00995
+    },
+    "seconds": 56.6
+   },
+   "2022-07": {
+    "n_train": 20000,
+    "importance": {
+     "sm_rel_mean": 0.22668,
+     "log_last": 0.19706,
+     "sm_rel_latest": 0.06328,
+     "months_since_first": 0.0604,
+     "lead": 0.05744,
+     "n_records": 0.04654,
+     "seas_target": 0.03829,
+     "seas_delta": 0.03114,
+     "commodity_147": 0.02714,
+     "density_24": 0.02664,
+     "staleness": 0.0266,
+     "latitude": 0.0198,
+     "longitude": 0.01832,
+     "month_sin": 0.01803,
+     "seas_n": 0.01756,
+     "month_cos": 0.01372,
+     "commodity_51": 0.01285,
+     "density_12": 0.01198,
+     "commodity_67": 0.01155,
+     "py_move": 0.01021
+    },
+    "seconds": 57.6
+   }
+  },
+  "gradient_boosting": {
+   "2022-07": {
+    "n_train": 20000,
+    "importance": {
+     "sm_rel_mean": 0.27133,
+     "log_last": 0.19425,
+     "months_since_first": 0.08225,
+     "lead": 0.05947,
+     "n_records": 0.05028,
+     "commodity_147": 0.03886,
+     "seas_target": 0.02705,
+     "staleness": 0.02503,
+     "commodity_51": 0.02366,
+     "commodity_67": 0.02301,
+     "density_24": 0.02209,
+     "month_sin": 0.01666,
+     "latitude": 0.01584,
+     "seas_delta": 0.01498,
+     "sm_rel_latest": 0.01493,
+     "seas_n": 0.01448,
+     "longitude": 0.01314,
+     "commodity_73": 0.0108,
+     "has_py_move": 0.01024,
+     "density_12": 0.00995
+    },
+    "seconds": 40.9
+   },
+   "2023-07": {
+    "n_train": 20000,
+    "importance": {
+     "sm_rel_mean": 0.24761,
+     "log_last": 0.1566,
+     "months_since_first": 0.10681,
+     "lead": 0.07885,
+     "n_records": 0.03885,
+     "sm_rel_latest": 0.03619,
+     "seas_target": 0.03211,
+     "commodity_147": 0.02759,
+     "commodity_51": 0.02431,
+     "density_24": 0.02331,
+     "seas_delta": 0.02288,
+     "staleness": 0.02158,
+     "longitude": 0.02015,
+     "commodity_67": 0.02012,
+     "is_refugee_settlement": 0.01971,
+     "density_12": 0.01693,
+     "latitude": 0.01358,
+     "is_wholesale": 0.0102,
+     "commodity_50": 0.00896,
+     "has_py_move": 0.00853
+    },
+    "seconds": 49.4
+   },
+   "2024-07": {
+    "n_train": 20000,
+    "importance": {
+     "sm_rel_mean": 0.2885,
+     "log_last": 0.17073,
+     "months_since_first": 0.06568,
+     "lead": 0.06321,
+     "sm_rel_latest": 0.04009,
+     "seas_target": 0.0292,
+     "commodity_67": 0.02684,
+     "staleness": 0.02337,
+     "has_py_move": 0.02229,
+     "density_24": 0.02218,
+     "n_records": 0.02176,
+     "longitude": 0.02008,
+     "latitude": 0.0194,
+     "density_12": 0.01886,
+     "seas_delta": 0.01884,
+     "commodity_51": 0.01474,
+     "commodity_185": 0.01328,
+     "commodity_50": 0.0128,
+     "commodity_147": 0.01278,
+     "is_refugee_settlement": 0.00973
+    },
+    "seconds": 52.9
+   }
+  }
+ }
+}

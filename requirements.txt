@@ -1,11 +1,14 @@
-# Project 57 foundation (data preparation and evaluation framework).
-# The code in src/project57 uses only the Python standard library (Python >= 3.11),
-# so it runs and is tested without third-party packages.
-#
-# Model-comparison phases will add pinned scientific packages here
-# (for example pandas, numpy, scikit-learn, xgboost, statsmodels).
-# They are intentionally not listed yet: nothing in this repository imports them,
-# and unpinned or untested requirements would be misleading.
-#
-# Optional, for interactive use only (not needed to run the code, tests or notebooks):
-#   jupyter   (notebooks can be executed without it: python -m project57.nbexec <notebook>)
+# Libraries used by Project 57 (install with: pip install -r requirements.txt && pip install -e .)
+pandas>=2.1
+numpy>=1.26
+scikit-learn>=1.4
+matplotlib>=3.8
+seaborn>=0.13
+
+# Notebooks
+jupyter
+nbconvert
+ipykernel
+
+# Tests
+pytest

@@ -1,5 +1,0 @@
-baseline,n_cases,n_predicted,share_predicted
-naive_last,80122,80122,1.0
-seasonal_naive,80122,78071,0.974402
-same_month_mean,80122,78071,0.974402
-seasonal_naive_yoy_adjusted,80122,63610,0.793914

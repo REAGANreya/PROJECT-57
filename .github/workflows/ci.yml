@@ -1,0 +1,33 @@
+# Runs the tests and executes the notebooks on GitHub, so the results can be checked on a clean machine.
+name: tests-and-notebooks
+
+on:
+  push:
+    branches: [audit/initial-technical-audit]
+  workflow_dispatch:
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: |
+          pip install -r requirements.txt
+          pip install -e .
+      - name: Tests
+        run: pytest -q
+      - name: Execute the notebooks in order (outputs are stored in the notebooks)
+        run: jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=3600 notebooks/0*.ipynb
+      - name: Keep the executed notebooks and reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: executed-notebooks-and-reports
+          path: |
+            notebooks/
+            reports/

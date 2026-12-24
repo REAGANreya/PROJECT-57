@@ -54,7 +54,7 @@ A conventional data science workflow with standard libraries: **pandas** and **N
 | `src/project57/features.py` | Monthly series to a table of features and targets |
 | `src/project57/models.py` | scikit-learn pipelines for the candidate models |
 | `src/project57/evaluation.py` | Chronological split, baselines, metrics, comparison with the best baseline |
-| `tests/` | 23 pytest tests (data checks, leakage, features, split, metrics, pipelines) |
+| `tests/` | 24 pytest tests (data checks, leakage, features, split, metrics, pipelines) |
 | `.github/workflows/ci.yml` | Runs the tests and executes the notebooks on GitHub (the environment used to build this project could not install the libraries) |
 | `reports/validation_predictions.csv.gz` | Validation predictions written by notebook 03 |
 

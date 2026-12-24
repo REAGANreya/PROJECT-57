@@ -6,9 +6,10 @@ from project57.data import SERIES_KEY, flag_suspicious
 from project57.features import build_model_table
 
 
-def eight_markets(months=24, **changes):
+def eight_markets(changes=None, months=24):
     """Eight markets selling the same commodity at about 1000 UGX, with small steady differences.
     `changes` maps (market number, month position) to a different price."""
+    changes = changes or {}
     rows = []
     for market in range(1, 9):
         for position in range(months):
@@ -32,24 +33,24 @@ def number(position):
 
 
 def test_isolated_extreme_price_that_other_markets_do_not_share_is_a_strongly_suspected_error():
-    result = verdicts(eight_markets(**{(1, 12): 2.0}))
+    result = verdicts(eight_markets({(1, 12): 2.0}))
     assert result[(1, number(12))] == "strongly_suspected_error"
     assert result[(1, number(13))] != "strongly_suspected_error"       # the return to normal is not an error
 
 
 def test_a_lasting_level_shift_is_plausible():
     changes = {(2, p): 3000.0 for p in range(12, 24)}
-    assert verdicts(eight_markets(**changes))[(2, number(12))] == "plausible_movement"
+    assert verdicts(eight_markets(changes))[(2, number(12))] == "plausible_movement"
 
 
 def test_a_movement_shared_by_all_markets_is_plausible():
     changes = {(m, 18): 2500.0 for m in range(1, 9)}
-    result = verdicts(eight_markets(**changes))
+    result = verdicts(eight_markets(changes))
     assert all(result[(m, number(18))] == "plausible_movement" for m in range(1, 9))
 
 
 def test_review_keeps_the_original_prices():
-    food = flag_suspicious(eight_markets(**{(1, 12): 2.0}))
+    food = flag_suspicious(eight_markets({(1, 12): 2.0}))
     before = food.copy()
     review = review_flagged(food)
     pd.testing.assert_frame_equal(food, before)                      # the data were not changed
@@ -67,7 +68,7 @@ def test_drop_records_removes_only_the_listed_records_and_leaves_a_gap():
 
 
 def test_rows_touching_a_flagged_record_are_marked():
-    food = eight_markets(**{(1, 14): 2.0})
+    food = eight_markets({(1, 14): 2.0})
     flagged = food[(food["market_id"] == 1) & (food["month_number"] == number(14))]
     table = build_model_table(food[food["market_id"] == 1], horizons=[1, 3])
     marked = mark_rows_touching(table, flagged)

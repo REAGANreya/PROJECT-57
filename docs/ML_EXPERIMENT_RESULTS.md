@@ -1,45 +1,44 @@
 # Machine-learning experiment: results and recommendation (validation period)
 
-Summary of notebooks 04 and 05. Details, tables and charts are in `notebooks/05_model_evaluation_and_comparison.ipynb`; every number can be regenerated from `reports/ml/validation_predictions.csv.gz`.
+Summary of notebooks 03 and 04 (`notebooks/`). The notebooks hold the tables and charts; their outputs were produced by executing them on GitHub Actions (`.github/workflows/ci.yml`) with pandas, scikit-learn, matplotlib and seaborn, and are stored in the notebook files. `reports/validation_predictions.csv.gz` contains every validation prediction.
 
-**Status:** first model comparison on the validation period (targets 2024-08 to 2025-07, leads 1 to 24 months, 78,071 cases in 328 series). The test period has not been used. **No final model is selected.** Split dates are provisional.
+**Status:** first model comparison, validation period only (targets 2024-08 to 2025-07; 8,997 comparable rows, 323 series, 13 commodities, 41 markets, horizons 1, 3, 6, 9 and 12 months). The test period has not been used. **No final model is selected.** Split dates are provisional.
 
-## Protocol
-- Monthly series per (market, commodity, price type); food scope; `Maize` and `Maize (white)` and Retail and Wholesale kept separate; original units.
-- 54 leak-free features from records at or before the origin (calendar, recent history, rolling windows, trend, same-month history, seasonal profile, density, identity); `usdprice` never used.
-- Target: log change from the latest record. Models are refitted at cutoffs 2022-07, 2023-07 and 2024-07; each validation case is predicted by the latest model fitted at or before its origin. 60,000 sampled training cases per fit.
-- Candidates: linear regression, ridge, lasso, decision tree, random forest, extra trees, histogram gradient boosting, against `naive_last`, `seasonal_naive` and `same_month_mean`. Models are from-scratch implementations (no scientific packages could be installed); trees are untuned.
-- Skill = MAE divided by the MAE of the best baseline in the same group, with a bootstrap over series.
+*History.* An earlier version of this project used from-scratch implementations of the models (repository state `98d5017`). They were replaced by scikit-learn. The earlier experiment reached a broadly similar conclusion (small gains at short horizons, no gain at long horizons, staples such as `Maize (white)` and `Maize flour` worse than simple rules at longer horizons), but its numbers are not reproducible with the current code and are not used here.
+
+## Setup
+- Food scope; `Maize` and `Maize (white)` and Retail and Wholesale separate; original units; target = price in UGX per unit (models learn the log change from the current price, converted back to UGX; all errors are in UGX).
+- One row per series, origin month and horizon; features only from the origin month and earlier (checked by a leakage test): recent changes, rolling averages, the same month in earlier years, calendar position, horizon, commodity, market, price type, location. `usdprice` is not used.
+- Chronological split: training rows have targets up to 2024-07; validation rows have origins from 2024-07 and targets up to 2025-07. Preprocessing is fitted inside scikit-learn pipelines on training rows only.
+- Models: Ridge, RandomForestRegressor, ExtraTreesRegressor, HistGradientBoostingRegressor (default-style settings, not tuned except the ridge penalty, chosen on a chronological split inside the training data). Baselines: `naive_last`, `naive_drift` (average training growth), `seasonal_naive`, `same_month_mean`.
 
 ## Results
 
-| Model | MAE (UGX/unit) | RMSE | R² | MAE vs best baseline (95% interval) |
-|---|---|---|---|---|
-| extra_trees | 775 | 1,838 | 0.863 | 0.980 (0.949 to 1.022) |
-| gradient_boosting | 781 | 1,852 | 0.861 | 0.987 (0.956 to 1.033) |
-| random_forest | 789 | 1,833 | 0.864 | 0.997 (0.958 to 1.043) |
-| ridge | 796 | 1,843 | 0.862 | 1.007 (0.957 to 1.071) |
-| lasso | 799 | 1,854 | 0.861 | 1.010 (0.948 to 1.077) |
-| linear_regression | 810 | 1,863 | 0.859 | 1.024 (0.949 to 1.099) |
-| decision_tree | 833 | 1,916 | 0.851 | 1.053 (1.012 to 1.106) |
-| naive_last (baseline) | 791 | 1,994 | 0.84 | n/a |
-| same_month_mean (baseline) | 826 | 2,091 | 0.82 | n/a |
+| Model | MAE (UGX/unit) | RMSE | R² | MAE vs best baseline (95% interval) | Months better than the best baseline |
+|---|---|---|---|---|---|
+| random_forest | 594 | 1,849 | 0.863 | 0.927 (0.896 to 0.961) | 10 of 12 |
+| extra_trees | 595 | 1,863 | 0.860 | 0.928 (0.896 to 0.957) | 10 of 12 |
+| ridge | 619 | 1,977 | 0.843 | 0.966 (0.959 to 0.973) | 12 of 12 |
+| hist_gradient_boosting | 629 | 1,909 | 0.853 | 0.982 (0.936 to 1.029) | 6 of 12 |
+| naive_drift (baseline) | 641 | 2,071 | 0.828 | n/a | n/a |
+| naive_last (baseline) | 642 | 2,065 | 0.829 | n/a | n/a |
+| same_month_mean (baseline) | 799 | 2,117 | 0.820 | n/a | n/a |
+| seasonal_naive (baseline) | 871 | 2,192 | 0.807 | n/a | n/a |
 
-- **Overall:** no model is clearly better than the best baseline; only the decision tree is clearly worse.
-- **Horizon:** tree ensembles beat the best baseline at leads 1 to 12 (extra trees 0.92, 0.92, 0.94 in the buckets 1-3, 4-6, 7-12), with the advantage gone by about lead 11 to 12. At 13 to 24 months no model beats `same_month_mean`. Ridge and lasso are 18 to 19% worse than `naive_last` at 1 to 3 months.
-- **Commodities:** better than baselines for `Fish (dry)` and `Millet flour` (and `Beans`, `Leafy vegetables` with gradient boosting); similar for `Milk`, `Cassava flour`, `Millet`, `Sorghum`; **worse for `Maize (white)`, `Maize flour`, `Oil (vegetable)`, `Salt` and `Cassava (fresh)`**, mostly at longer leads.
-- **Markets and density:** per-market intervals are wide (35 of 40 markets `similar`, 5 worse, none individually better). Refugee-settlement markets as a group show a gain (extra trees 0.94); other markets do not. More history does not give a significant advantage.
-- **Evidence gaps:** all validation cases are Retail. 32 of 360 series (all Wholesale series, `Maize`, `Plantains`, `Rice`, several short series) have no validation cases.
-- **Features (ablation, one seed):** seasonal features help modestly (removing them raises MAE by 1.4% to 4%); a time index is harmful (up to +37%); the level target is worse than the log change; recent-history and identity features did not help.
+The intervals resample series and ignore shocks shared by all series in a month, so they are too narrow; the count of months is a safer check.
+
+- **Horizon:** the forests beat the best baseline at 1, 3 and 6 months (ratios 0.91 to 0.95) but not at 9 and 12 months (1.01 to 1.08). Ridge helps up to 6 months and is worse at 9 and 12. Histogram gradient boosting is not clearly better at any horizon.
+- **Commodities:** better than baselines for beans, dried fish, leafy vegetables, milk and maize flour; similar for cassava, millet flour, oil, sorghum; worse for millet. Against the best baseline for each horizon range, the random forest is clearly worse for `Maize (white)` at 4 to 12 months (1.28 and 1.43) and for `Maize flour` at 7 to 12 months (1.15).
+- **Markets:** the gain is concentrated in refugee-settlement markets (ratios 0.89 to 0.96); other markets show no clear gain for the forests.
+- **Evidence gaps:** all validation rows are Retail; 37 of 360 series (all Wholesale series, `Maize`, `Rice`, `Plantains`, several short series) have no validation rows.
 
 ## Recommendation for the next stage
-1. Do not select a final model yet. Keep `extra_trees`, `gradient_boosting` and `ridge` as candidates with the baselines `naive_last` and `same_month_mean`; drop `decision_tree` and `linear_regression`.
-2. Select **per commodity and lead bucket**, using a learned model only where it beats the best baseline with confidence on more than one period; otherwise use the baseline and say so. Evaluate a blend of a tree model with `naive_last`.
-3. Add earlier validation years (with refits) and several seeds before touching the test period.
-4. Investigate the staple failures (`Maize (white)`, `Maize flour`, `Oil`): per-commodity models, the 2022 spike, with and without flagged records, alternative targets.
-5. Tune trees on chronological inner validation, test dropping identity features for linear models, and repeat with scikit-learn when it can be installed.
-6. Derive and check prediction intervals from out-of-sample errors.
-7. The daily estimation layer stays separate and awaits owner approval.
+1. Do not select a final model yet. Keep random forest, extra trees and ridge as candidates (boosting after tuning) with the baselines.
+2. Select by commodity and horizon, using a model only where it beats the best baseline for that horizon range.
+3. Add more validation years before touching the test period; a single year is too little evidence.
+4. Tune the tree models and ridge with chronological validation inside the training data; add prediction intervals.
+5. Treat Wholesale series, `Maize`, `Rice`, `Plantains` and series without validation rows as unsupported until evaluated.
+6. The daily estimation method remains unimplemented and awaits the project owner's approval.
 
 ## Limits of this evidence
-One validation year and one seed; untuned trees; penalties chosen on a noisy six-month window; from-scratch model implementations not compared with scikit-learn; no Wholesale or stale-series evidence; nominal prices with a 2022 level shift; leads 6 to 12 (the ones the six-months-from-today requirement needs for a late-2026 request) show a real but small gain (about 5 to 8%) over the baselines.
+One validation year and one split; settings not tuned; horizons 9 and 12 have few rows (1,039 and 260 validation rows); the horizons the six-month requirement needs (about 6 to 12 months, because the data end months before today) are where models show no reliable advantage; nominal prices with a 2022 level shift.

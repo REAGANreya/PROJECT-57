@@ -23,69 +23,73 @@ One farmer-facing workflow supports three kinds of date:
 - `Maize` and `Maize (white)` are separate commodities and are never merged.
 - The WFP dataset is the only required data. No external datasets and no dataset refresh are required.
 
-**Model comparison:** naive and seasonal-naive baselines, Linear Regression, Decision Tree, Random Forest, Gradient Boosting, XGBoost (if justified), and time-series models where feasible. Whether one model, several specialised models or a hybrid is used is decided by evaluation. Evaluation uses chronological, rolling-origin validation and hidden-month tests, with MAE, RMSE, R² and supplementary metrics, by date case, distance from the latest data, and commodity.
+**Model comparison:** simple baseline rules (last price, last price plus average growth, same month of earlier years) against Ridge, Random Forest, Extra Trees and HistGradientBoosting from scikit-learn, evaluated chronologically with MAE, RMSE and R², by horizon, commodity and market type. The best model is chosen from test evidence, not by R² alone, and no model has been selected yet.
 
 Outputs are statistical estimates, not guaranteed transaction prices.
 
 ## Current status
 
-**Data preparation, evaluation framework, exploratory analysis, feature engineering and a first machine-learning comparison on the validation period are implemented. No final model has been selected, the protected test period has not been used, and no application or cloud resources exist.**
+**Data preparation, exploratory analysis, feature engineering, baselines and a first comparison of four scikit-learn models are done on the validation period. No final model has been selected, the protected test period has not been used, and no application or cloud resources exist.**
 
 | Item | State |
 |---|---|
 | Requirements, roadmap, data dictionary | Aligned (see `docs/`) |
-| Data loading, validation, food scope, series, anomaly flags | Implemented and tested |
-| Evaluation framework (chronological periods, rolling-origin cases, hidden-month cases, baselines, metrics, leakage guards, configuration) | Implemented and tested |
-| Notebooks 01 to 05 (EDA, features, baselines, ML experiments, comparison) | Executed, outputs stored, reproduction tested (`notebooks/README.md`) |
-| Feature engineering (54 leak-free features) | Implemented and tested (`src/project57/ml/features.py`) |
-| Candidate models (linear, ridge, lasso, decision tree, random forest, extra trees, histogram gradient boosting) | Implemented from scratch and compared on the validation period; **no winner selected** (`docs/ML_EXPERIMENT_RESULTS.md`) |
-| scikit-learn / XGBoost comparison, tuning, extra validation years | Not done (packages could not be installed in the build environment) |
+| Notebooks 01 to 04 (EDA, preparation and features, baselines and models, evaluation) | Executed; outputs are stored in the notebooks |
+| Candidate models (Ridge, Random Forest, Extra Trees, HistGradientBoosting) | Compared with baselines; **no winner selected** (`docs/ML_EXPERIMENT_RESULTS.md`) |
 | Daily estimation method | **Investigated, not implemented.** Recommendation awaits owner approval: `docs/audit/DAILY_PRICE_ESTIMATION_RECOMMENDATION.md` |
+| Tuning, more validation years, prediction intervals, test-period check | Not done |
 | Prediction service, farmer dashboard, hosting | Not started |
 
-## Running the code
+## How the project is organised
 
-The code uses only the Python standard library (Python 3.11 or newer). From the repository root:
-
-```bash
-export PYTHONPATH=src
-python -m unittest discover -s tests -t .                          # 85 tests, about 1 minute (includes re-executing the notebooks)
-python -m project57 prepare       --out reports/data_quality       # validate, apply scope, write quality outputs
-python -m project57 baselines     --out reports/metrics/baselines  # naive baselines on the validation period
-python -m project57 ml-experiment --out reports/ml                 # candidate models (cached; add --force to recompute, about 11 minutes)
-python -m project57 ml-ablation   --out reports/ml                 # feature and target ablations (about 12 minutes)
-python -m project57.nbexec notebooks/05_model_evaluation_and_comparison.ipynb   # execute a notebook, storing its outputs
-```
+A conventional data science workflow with standard libraries: **pandas** and **NumPy** for data, **Matplotlib** and **Seaborn** for charts, **scikit-learn** for preprocessing, models and metrics, **Jupyter** for the analysis.
 
 | Path | Purpose |
 |---|---|
-| `configs/experiment_default.json` | Scope, thresholds, provisional split dates, leads, seed, dataset checksum, model settings |
-| `src/project57/data/` | Loading (read-only, checksum check), validation, scope, series, anomaly flags, preparation |
-| `src/project57/evaluation/` | Cases, chronological splits, baselines, metrics, leakage guards, runner |
-| `src/project57/ml/` | Features, from-scratch linear and tree models, experiment runner, analysis, ablations |
-| `src/project57/eda.py`, `reporting/`, `nbexec.py` | EDA helpers, dependency-free tables and SVG charts, notebook executor |
-| `notebooks/` | The five analysis notebooks |
-| `tests/` | Unit tests and end-to-end checks on the real dataset |
-| `reports/` | Generated quality, baseline and model results (see `reports/README.md`) |
+| `notebooks/01_exploratory_data_analysis.ipynb` | Dataset overview, quality checks, food filtering, markets, retail vs wholesale, prices and outliers, trends, seasonality, missing months, series density |
+| `notebooks/02_data_preparation_and_feature_engineering.ipynb` | Dates, features from the past only, targets, leakage check, chronological split |
+| `notebooks/03_baseline_and_model_development.ipynb` | Baseline rules, scikit-learn pipelines and models, saving validation predictions |
+| `notebooks/04_model_evaluation_and_comparison.ipynb` | MAE, RMSE and R², by horizon, commodity, market type and history; evidence gaps; recommendation |
+| `src/project57/data.py` | Load the CSV, data checks, food filter, suspicious-price flags |
+| `src/project57/features.py` | Monthly series to a table of features and targets |
+| `src/project57/models.py` | scikit-learn pipelines for the candidate models |
+| `src/project57/evaluation.py` | Chronological split, baselines, metrics, comparison with the best baseline |
+| `tests/` | 23 pytest tests (data checks, leakage, features, split, metrics, pipelines) |
+| `.github/workflows/ci.yml` | Runs the tests and executes the notebooks on GitHub (the environment used to build this project could not install the libraries) |
+| `reports/validation_predictions.csv.gz` | Validation predictions written by notebook 03 |
 
-What the foundation guarantees: the raw CSV is read only and its SHA-256 is verified; non-food commodities are excluded and nothing else is changed; `Maize` and `Maize (white)`, and Retail and Wholesale, stay separate series; original units are kept; missing months are never filled; suspicious records are flagged, not removed; features and baselines read series only through an information-limited view; a validation case is predicted only by a model fitted at or before its origin; and the test period is protected unless `--allow-test` is given.
+`Untitled1.ipynb` is the earlier exploratory notebook, kept unchanged; notebook 01 covers the same questions and fixes its main weaknesses.
 
-## Repository contents
+## Running it
+
+Python 3.10 or newer, from the repository root:
+
+```bash
+pip install -r requirements.txt
+pip install -e .
+pytest                                                     # tests
+jupyter notebook notebooks/                                # open and run the notebooks in order (01 to 04)
+# or, without the browser:
+jupyter nbconvert --to notebook --execute --inplace notebooks/0*.ipynb
+```
+
+Notebook 03 must run before notebook 04 (it writes the predictions that 04 reads). Execution takes a few minutes.
+
+**Project rules kept:** food commodities only; all markets in the file (no claim about markets that are absent); `Maize` and `Maize (white)` separate; Retail and Wholesale separate; original units; target is the price in UGX; `usdprice` is never a feature; chronological splitting only (no random splitting); preprocessing fitted on training rows only; the original CSV is never modified (its SHA-256 is checked); no external data and no dataset refresh.
+
+## Documentation
 
 | Path | Purpose |
 |---|---|
 | `wfp_food_prices_uga.csv` | Original dataset (31,940 rows, 16 columns, 2006-01 to 2026-07). Not modified. |
-| `Untitled1.ipynb` | Preliminary exploratory notebook. Not modified. |
-| `docs/PROJECT_REQUIREMENTS.md` | Authoritative requirements: confirmed decisions, working specifications, open decisions. |
-| `docs/TECHNICAL_IMPLEMENTATION_ROADMAP.md` | Date cases, features, architecture experiment, evaluation, phases, risks. |
+| `docs/PROJECT_REQUIREMENTS.md` | Confirmed requirements, working specifications, open decisions. |
+| `docs/TECHNICAL_IMPLEMENTATION_ROADMAP.md` | Planned stages, validation design, phases, risks (the code implements a simplified part of it). |
 | `docs/DATA_DICTIONARY.md` | Every dataset column, coverage, quality issues. |
-| `docs/audit/DATE_BASED_PRICE_ESTIMATION_RECOMMENDATIONS.md` | Technical assessment and dataset evidence behind the date design. |
-| `docs/audit/DAILY_PRICE_ESTIMATION_RECOMMENDATION.md` | Investigation of daily estimates from monthly data (recommendation only). |
 | `docs/ML_EXPERIMENT_RESULTS.md` | Summary of the first model comparison and the recommendation for the next stage. |
-| `docs/audit/PROJECT57_INITIAL_AUDIT.md` | Initial audit snapshot (see its addendum for superseded recommendations). |
+| `docs/audit/` | Initial audit, date-based estimation assessment, daily estimation recommendation (not implemented) and its small evidence script. |
 
 The dataset source, retrieval date and licence are not documented in the repository yet.
 
 ## Next step
 
-Follow the recommendation in `docs/ML_EXPERIMENT_RESULTS.md`: add earlier validation years and seeds, investigate the staple commodities where the models do not beat the baselines (`Maize (white)`, `Maize flour`, `Oil (vegetable)`), tune and repeat with scikit-learn, and decide per commodity and lead bucket. Review the daily estimation recommendation and the owner decisions in `docs/PROJECT_REQUIREMENTS.md` section 13.3 in parallel.
+Follow the recommendation in `docs/ML_EXPERIMENT_RESULTS.md`: more validation years, tuning and prediction intervals, commodity-and-horizon-specific model choice, then a single check on the test period. Review the daily estimation recommendation and the owner decisions in `docs/PROJECT_REQUIREMENTS.md` section 13.3 in parallel.

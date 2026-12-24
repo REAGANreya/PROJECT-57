@@ -8,7 +8,9 @@ This is a plan. Nothing here has been implemented, trained or deployed. Labels (
 
 ## Implementation status
 
-Phases 1 to 5 have been started in code (`src/project57`), tests and notebooks: data preparation and quality outputs; the evaluation framework with baselines and leakage tests; EDA; 54 features; and a first comparison of seven candidate models and two baselines on the validation period (`docs/ML_EXPERIMENT_RESULTS.md`). **No architecture and no final model have been selected.** The comparison used from-scratch model implementations, three refit cutoffs and a single validation year; the architecture candidates U, S and H (section 5) and the hidden-month (historical) models have not yet been compared with learned models, and the daily date-mapping layer is not implemented. Section 7.1's test period remains unused.
+The code is a small pandas and scikit-learn project (`src/project57/`: `data.py`, `features.py`, `models.py`, `evaluation.py`) with four notebooks (`notebooks/`) and 23 automated tests. A simplified implementation of the plan below exists: food-scope data preparation and checks; leak-free features; baselines; four scikit-learn models; chronological split and evaluation by horizon, commodity, market type and history. It differs from the plan in these ways: horizons 1, 3, 6, 9 and 12 months instead of every month up to 24; one training cut-off instead of several refits; no ablations; no uncertainty intervals; no architecture comparison (U, S, H). **No architecture and no final model have been selected**, the test period is unused, and the daily date-mapping layer is not implemented. See `docs/ML_EXPERIMENT_RESULTS.md`.
+
+---
 
 ## 1. Principles
 
@@ -275,12 +277,10 @@ PROJECT-57/
 ├── requirements.txt                 # Phase 1
 ├── .gitignore                       # Phase 1
 ├── docs/  (audit/, PROJECT_REQUIREMENTS.md, TECHNICAL_IMPLEMENTATION_ROADMAP.md, DATA_DICTIONARY.md)
-├── data/  interim/  processed/
 ├── notebooks/
-├── src/project57/  data/ features/ models/ evaluation/
+├── src/project57/  data.py features.py models.py evaluation.py
 ├── tests/
-├── reports/  figures/  metrics/
-└── configs/                         # scope, thresholds, split dates, seeds
+└── reports/
 ```
 
 ---

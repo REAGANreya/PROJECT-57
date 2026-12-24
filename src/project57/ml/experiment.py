@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import csv
 import gzip
+import io
 import json
 import random
 import time
@@ -203,7 +204,9 @@ def run_experiment(
 
     out.mkdir(parents=True, exist_ok=True)
     columns = list(rows[0])
-    with gzip.open(pred_path, "wt", newline="", encoding="utf-8", compresslevel=9) as handle:
+    # mtime=0 keeps the compressed bytes identical between runs, so reruns do not create noisy diffs
+    with open(pred_path, "wb") as raw_file, gzip.GzipFile(fileobj=raw_file, mode="wb", mtime=0, compresslevel=9) as gz, \
+            io.TextIOWrapper(gz, newline="", encoding="utf-8") as handle:
         writer = csv.writer(handle)
         writer.writerow(columns)
         for r in rows:

@@ -34,12 +34,12 @@ BASE_SETTINGS = {
 MODEL_NAMES = list(BASE_SETTINGS)
 
 # The one setting that is tuned for each model (on a chronological split inside the training data).
-# The values are spread out on purpose, so that the best one is not at the edge of the list.
+# The values are spread out so that the best one can lie inside the list (notebook 03 warns when it does not).
 SETTINGS_TO_TUNE = {
-    "ridge": ("alpha", [1, 100, 10_000, 1_000_000]),
-    "decision_tree": ("max_depth", [3, 5, 8, 12]),
+    "ridge": ("alpha", [1, 100, 10_000, 1_000_000, 100_000_000, 10_000_000_000]),
+    "decision_tree": ("max_depth", [2, 3, 5, 8, 12]),
     "random_forest": ("max_depth", [6, 10, 14]),
-    "gradient_boosting": ("max_depth", [2, 3, 5]),
+    "gradient_boosting": ("max_depth", [2, 3, 5, 7]),
     "hist_gradient_boosting": ("max_leaf_nodes", [8, 31, 100]),
 }
 

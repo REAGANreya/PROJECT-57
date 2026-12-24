@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 
 from project57.features import CATEGORICAL_FEATURES, NUMERIC_FEATURES, build_model_table, features_for_one_series, monthly_grid
-from .conftest import make_food, real_data
+from helpers import make_food, real_data
 
 
 def grid(prices, first="2020-01"):

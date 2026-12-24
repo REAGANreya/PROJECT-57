@@ -2,7 +2,7 @@ import numpy as np
 
 from project57.features import CATEGORICAL_FEATURES, NUMERIC_FEATURES, build_model_table
 from project57.models import FEATURE_COLUMNS, make_models
-from .conftest import make_food
+from helpers import make_food
 
 
 def training_table():

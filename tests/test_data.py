@@ -2,7 +2,7 @@ import pandas as pd
 
 from project57.data import (ORIGINAL_SHA256, RAW_CSV, check_data, file_sha256, flag_suspicious, keep_food,
                             load_food_data, load_raw)
-from .conftest import make_food, real_data
+from helpers import make_food, real_data
 
 
 @real_data

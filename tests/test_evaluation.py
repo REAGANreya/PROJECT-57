@@ -4,7 +4,7 @@ import pandas as pd
 from project57.evaluation import (add_baseline_predictions, chronological_split, error_scores, scores_table,
                                   skill_vs_best_baseline, to_ugx)
 from project57.features import build_model_table
-from .conftest import make_food
+from helpers import make_food
 
 
 def small_table():

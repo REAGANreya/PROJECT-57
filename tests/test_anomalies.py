@@ -77,3 +77,8 @@ def test_rows_touching_a_flagged_record_are_marked():
     assert marked.loc[marked["origin"] == target_month, "touches_flagged"].all()
     assert not marked.loc[(marked["origin"] < target_month - 3) | (marked["target_month"] > target_month + 3), "touches_flagged"].any()
     assert np.isin(SERIES_KEY, marked.columns).all()
+
+
+def test_a_spike_next_to_somewhat_raised_neighbours_is_still_isolated():
+    changes = {(1, 11): 1800.0, (1, 13): 1800.0, (1, 12): 20000.0}
+    assert verdicts(eight_markets(changes))[(1, number(12))] == "strongly_suspected_error"

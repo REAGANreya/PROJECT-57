@@ -7,8 +7,9 @@ which returns a new table and leaves the original untouched.
 Evidence for one flagged record (all from the same data):
   neighbour_median   median price of the same series in the 6 months before and after
   ratio_to_neighbours  price divided by neighbour_median
-  isolated           the records just before and after (within 3 months) are back at a normal level
-  persists           the next or previous record stayed at the new level (a level shift, not a one-off)
+  persists           the record just before or after (within 3 months) is at least halfway to the flagged
+                     price, measured in log terms: the price stayed at the new level (a level shift)
+  isolated           records exist just before or after, and none of them moved halfway: a one-off
   peer_deviation     the record's price relative to other markets in the same month (same commodity
                      and price type), divided by the series' usual relative position. Near 1 means other
                      markets moved the same way (a market-wide movement); far from 1 means this record
@@ -30,7 +31,6 @@ from .data import SERIES_KEY
 
 WINDOW_MONTHS = 6        # months before and after used to describe the normal price around a record
 MAX_GAP_MONTHS = 3       # a neighbouring record counts only if it is at most this many months away
-NORMAL_RANGE = (0.7, 1 / 0.7)
 MIN_PEER_RECORDS = 6     # markets needed in the same month for the cross-check
 
 REVIEW_COLUMNS = [
@@ -50,11 +50,6 @@ def add_peer_deviation(food):
     return food
 
 
-def _is_normal(price, reference):
-    low, high = NORMAL_RANGE
-    return low <= price / reference <= high
-
-
 def review_flagged(food):
     """One row per flagged record, with evidence and a verdict. `food` must come from flag_suspicious."""
     food = add_peer_deviation(food)
@@ -72,10 +67,9 @@ def review_flagged(food):
         if np.isnan(neighbour_median) or not sides:
             isolated = persists = False
         else:
-            isolated = all(_is_normal(price, neighbour_median) for price in sides)
-            direction_up = record["price"] > neighbour_median
-            persists = any((price / neighbour_median > NORMAL_RANGE[1]) if direction_up else (price / neighbour_median < NORMAL_RANGE[0])
-                           for price in sides)
+            move = np.log(ratio)                      # how far the flagged price is from its neighbours (log scale)
+            persists = any(np.log(price / neighbour_median) * np.sign(move) >= 0.5 * abs(move) for price in sides)
+            isolated = not persists
         deviation = record["peer_deviation"]
         extreme = ratio < 1 / 5 or ratio > 5
         large = ratio < 1 / 2 or ratio > 2

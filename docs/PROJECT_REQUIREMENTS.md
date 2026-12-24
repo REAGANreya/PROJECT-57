@@ -310,7 +310,7 @@ The choice criteria are written down before the final test: accuracy in every da
 | Stage separation | Separate code and output folders for cleaning, features, training and evaluation. |
 | Retail and Wholesale | Part of the series key. Never averaged. |
 | Units | Part of the series. All in-scope commodities have one unit each (KG, or L for Milk and Oil). |
-| Anomalies | Flagged in a separate table with reason and status. Known: Maize (white), Gulu, 2021-06-15, price 2 UGX/KG; 488 large month-to-month changes in the whole file. Results with and without unresolved flags. |
+| Anomalies | **[VERIFIED]** 224 food records are flagged and each is reviewed with evidence (notebook 02): 4 strongly suspected errors (including `Maize (white)`, Gulu, 2021-06, 2 UGX/KG), 49 possible errors, 23 uncertain, 148 plausible movements. Nothing is deleted or changed; records are left out only in sensitivity runs, which show no material effect on MAE or RMSE through training (notebooks 03 and 04). Full table: `reports/flagged_records_review.csv`. |
 | Maize | Never merged. Commodity identity is a model feature and results are reported separately. |
 | Coverage claims | Text derived from the data. |
 

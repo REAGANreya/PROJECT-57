@@ -23,21 +23,22 @@ One farmer-facing workflow supports three kinds of date:
 - `Maize` and `Maize (white)` are separate commodities and are never merged.
 - The WFP dataset is the only required data. No external datasets and no dataset refresh are required.
 
-**Model comparison:** simple baseline rules (last price, last price plus average growth, same month of earlier years) against Ridge, Random Forest, Extra Trees and HistGradientBoosting from scikit-learn, evaluated chronologically with MAE, RMSE and R², by horizon, commodity and market type. The best model is chosen from test evidence, not by R² alone, and no model has been selected yet.
+**Model comparison:** simple baseline rules (last price, last price plus average growth, same month of earlier years) against Linear Regression, Ridge, Decision Tree, Random Forest, Gradient Boosting and HistGradientBoosting from scikit-learn, evaluated chronologically with MAE, RMSE and R², by horizon, commodity and market type. The model is chosen from evidence, not by R² alone, and no final selection has been made.
 
 Outputs are statistical estimates, not guaranteed transaction prices.
 
 ## Current status
 
-**Data preparation, exploratory analysis, feature engineering, baselines and a first comparison of four scikit-learn models are done on the validation period. No final model has been selected, the protected test period has not been used, and no application or cloud resources exist.**
+**Data preparation, exploratory analysis, an investigation of suspicious prices, feature engineering, baselines and a comparison of six scikit-learn models are done on the validation period. No final model has been selected, the protected test period has not been used, and no application or cloud resources exist.**
 
 | Item | State |
 |---|---|
 | Requirements, roadmap, data dictionary | Aligned (see `docs/`) |
-| Notebooks 01 to 04 (EDA, preparation and features, baselines and models, evaluation) | Executed; outputs are stored in the notebooks |
-| Candidate models (Ridge, Random Forest, Extra Trees, HistGradientBoosting) | Compared with baselines; **no winner selected** (`docs/ML_EXPERIMENT_RESULTS.md`) |
+| Notebooks 01 to 04 (EDA and anomaly investigation, preparation and features, baselines and models, evaluation) | Executed; outputs are stored in the notebooks |
+| Suspicious prices | 224 flagged records reviewed: 4 strongly suspected errors (including the 2 UGX/kg record), 49 possible errors, 23 uncertain, 148 plausible movements. Nothing deleted or changed; effect on models measured (`docs/ML_EXPERIMENT_RESULTS.md`) |
+| Candidate models (Linear Regression, Ridge, Decision Tree, Random Forest, Gradient Boosting, HistGradientBoosting) | Compared with baselines. **Random Forest recommended as primary candidate for horizons up to about 6 months, Ridge as the stable companion; no final selection** |
 | Daily estimation method | **Investigated, not implemented.** Recommendation awaits owner approval: `docs/audit/DAILY_PRICE_ESTIMATION_RECOMMENDATION.md` |
-| Tuning, more validation years, prediction intervals, test-period check | Not done |
+| More validation years, prediction intervals, test-period check | Not done |
 | Prediction service, farmer dashboard, hosting | Not started |
 
 ## How the project is organised
@@ -47,16 +48,17 @@ A conventional data science workflow with standard libraries: **pandas** and **N
 | Path | Purpose |
 |---|---|
 | `notebooks/01_exploratory_data_analysis.ipynb` | Dataset overview, quality checks, food filtering, markets, retail vs wholesale, prices and outliers, trends, seasonality, missing months, series density |
-| `notebooks/02_data_preparation_and_feature_engineering.ipynb` | Dates, features from the past only, targets, leakage check, chronological split |
-| `notebooks/03_baseline_and_model_development.ipynb` | Baseline rules, scikit-learn pipelines and models, saving validation predictions |
-| `notebooks/04_model_evaluation_and_comparison.ipynb` | MAE, RMSE and R², by horizon, commodity, market type and history; evidence gaps; recommendation |
+| `notebooks/02_data_preparation_and_feature_engineering.ipynb` | Data checks, **investigation of flagged prices**, dates, features from the past only, targets, leakage check, chronological split |
+| `notebooks/03_baseline_and_model_development.ipynb` | Baseline rules, six scikit-learn models with one chronologically tuned setting each, **sensitivity runs on three data versions**, saving predictions |
+| `notebooks/04_model_evaluation_and_comparison.ipynb` | MAE, RMSE and R² by horizon, commodity, market type and history; **sensitivity to suspicious records**; model scorecard and recommendation |
 | `src/project57/data.py` | Load the CSV, data checks, food filter, suspicious-price flags |
+| `src/project57/anomalies.py` | Evidence and verdict for each flagged record; leaving records out of an experiment without changing the data |
 | `src/project57/features.py` | Monthly series to a table of features and targets |
-| `src/project57/models.py` | scikit-learn pipelines for the candidate models |
+| `src/project57/models.py` | scikit-learn pipelines, choosing settings on a chronological split inside the training data |
 | `src/project57/evaluation.py` | Chronological split, baselines, metrics, comparison with the best baseline |
-| `tests/` | 24 pytest tests (data checks, leakage, features, split, metrics, pipelines) |
+| `tests/` | 33 pytest tests (data checks, anomaly review, leakage, features, split, metrics, pipelines) |
 | `.github/workflows/ci.yml` | Runs the tests and executes the notebooks on GitHub (the environment used to build this project could not install the libraries) |
-| `reports/validation_predictions.csv.gz` | Validation predictions written by notebook 03 |
+| `reports/` | Predictions written by notebook 03, the settings used, and `flagged_records_review.csv` (every flagged record with its evidence and verdict) |
 
 `Untitled1.ipynb` is the earlier exploratory notebook, kept unchanged; notebook 01 covers the same questions and fixes its main weaknesses.
 
@@ -73,7 +75,7 @@ jupyter notebook notebooks/                                # open and run the no
 jupyter nbconvert --to notebook --execute --inplace notebooks/0*.ipynb
 ```
 
-Notebook 03 must run before notebook 04 (it writes the predictions that 04 reads). Execution takes a few minutes.
+Notebooks 02 and 03 write files that 03 and 04 read, so run them in order. Execution takes about 10 minutes (the boosting models are the slowest).
 
 **Project rules kept:** food commodities only; all markets in the file (no claim about markets that are absent); `Maize` and `Maize (white)` separate; Retail and Wholesale separate; original units; target is the price in UGX; `usdprice` is never a feature; chronological splitting only (no random splitting); preprocessing fitted on training rows only; the original CSV is never modified (its SHA-256 is checked); no external data and no dataset refresh.
 
@@ -92,4 +94,4 @@ The dataset source, retrieval date and licence are not documented in the reposit
 
 ## Next step
 
-Follow the recommendation in `docs/ML_EXPERIMENT_RESULTS.md`: more validation years, tuning and prediction intervals, commodity-and-horizon-specific model choice, then a single check on the test period. Review the daily estimation recommendation and the owner decisions in `docs/PROJECT_REQUIREMENTS.md` section 13.3 in parallel.
+Follow the recommendation in `docs/ML_EXPERIMENT_RESULTS.md`: more validation years, prediction intervals, a rule that chooses between the model and the baselines by commodity and horizon, ask the data owner to check the four strongly suspected records against the WFP source, then a single check on the test period. Review the daily estimation recommendation and the owner decisions in `docs/PROJECT_REQUIREMENTS.md` section 13.3 in parallel.

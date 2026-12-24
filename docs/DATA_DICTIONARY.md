@@ -73,12 +73,24 @@ Units for non-food items include KG (Charcoal, Firewood, Laundry soap, Nails), U
 
 ## 5. Known data quality issues [VERIFIED]
 
-| Issue | Detail | Status |
+224 food records are flagged as suspicious (a price more than doubling or halving against the previous month, or more than five times above or below its series median). Each was reviewed with evidence from its own series and from other markets in the same month (notebook 02, section 2; `src/project57/anomalies.py`; full table in `reports/flagged_records_review.csv`). **No record was deleted, replaced or corrected.** No record can be called confirmed because the original WFP reports are not available.
+
+| Verdict | Records | Meaning |
 |---|---|---|
-| Implausibly low price | Maize (white), Gulu, 2021-06-15, `price` = 2, `usdprice` = 0.00057 | Unresolved. Investigate before any correction. |
-| Large month-to-month changes | 488 changes above 2x or below 0.5x inside series. Examples: Lira Beans Wholesale 1,515.65, 143.82, 1,884.46 (2022-01 to 2022-03); Owino Plantains Retail 916.75 to 3,791.75 (2012-09 to 2012-10) | Unresolved. Each to be classified. |
-| Repeated prices | About 21% of consecutive observations in a series have the same price as the previous one | Possible carry-forward or rounding. Not confirmed. |
-| Similar commodity names | `Maize` (to 2022-05, 5 markets) and `Maize (white)` (from 2011-04, 42 markets) | **[CONFIRMED]** Kept as separate commodities and never merged. Their individual price patterns are preserved. They may be grouped only for evaluation folds, so that one cannot reveal the other. |
+| `strongly_suspected_error` | 4 | Extreme, a one-off, and unlike other markets in the same month |
+| `possible_error` | 49 | A one-off and large, but other markets cannot confirm or deny it (mostly refugee-settlement leafy vegetables and fresh cassava, 41 of 49) |
+| `uncertain` | 23 | Evidence is inconclusive |
+| `plausible_movement` | 148 | The price stayed at its new level, or other markets moved the same way |
+
+The four strongly suspected errors: `Maize (white)`, Gulu, 2021-06, 2 UGX/KG (neighbours about 1,160, other markets 600 to 1,319); `Cassava (fresh)`, Palabek, 2022-12, 100 UGX/KG (neighbours about 910); `Milk (fresh)`, Imvepi, 2024-01, 7,700 UGX/L (neighbours about 1,400); `Leafy vegetables`, Palorinya, 2026-05, 26,111 UGX/KG (neighbours about 1,960).
+
+| Other issue | Detail | Status |
+|---|---|---|
+| Possibly erroneous but unverified | For example `Beans` wholesale, Lira, 2022-02: 143.82 UGX/KG between 1,515.65 and 1,884.46 (about one tenth of its neighbours; no other markets to compare) | `possible_error`. Needs the source |
+| Repeated prices | About 21% of consecutive observations in a series have the same price as the previous one | Possible carry-forward or rounding. Not confirmed |
+| Similar commodity names | `Maize` (to 2022-05, 5 markets) and `Maize (white)` (from 2011-04, 42 markets) | **[CONFIRMED]** Kept as separate commodities and never merged. Their individual price patterns are preserved. They may be grouped only for evaluation folds, so that one cannot reveal the other |
+
+The effect of these records on model performance was measured, not assumed (notebooks 03 and 04, `docs/ML_EXPERIMENT_RESULTS.md`).
 
 ## 6. Farmer-facing inputs versus internal model features
 

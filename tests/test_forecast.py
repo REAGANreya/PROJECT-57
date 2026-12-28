@@ -11,7 +11,7 @@ def food_and_model():
     rng = np.random.default_rng(2)
     food = make_food({("Maize", "Retail"): list(1000 * np.exp(np.cumsum(rng.normal(0, 0.03, 60))))})   # 2020-01 .. 2024-12
     table = build_model_table(food, horizons=HORIZONS)
-    return food, make_model("ridge").fit(table[FEATURE_COLUMNS], table["target_log_change"])
+    return food, make_model("linear_regression").fit(table[FEATURE_COLUMNS], table["target_log_change"])
 
 
 def test_six_months_are_counted_from_the_request_date():

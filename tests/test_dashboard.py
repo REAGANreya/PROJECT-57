@@ -44,9 +44,9 @@ def test_commodity_filter_follows_category_and_charts_render():
 def test_empty_date_range_shows_a_message():
     import datetime
     app = run()
-    app.sidebar.date_input(key="dates").set_value((datetime.date(2006, 1, 1), datetime.date(2006, 1, 2))).run()
+    app.sidebar.date_input(key="dates").set_value((datetime.date(2006, 1, 15), datetime.date(2006, 2, 15))).run()
     assert not app.exception
-    assert len(app.warning) + len(app.info) >= 1
+    assert len(app.warning) == 1 and "no records" in app.warning[0].value
 
 
 @real_data

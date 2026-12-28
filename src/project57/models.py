@@ -39,8 +39,8 @@ MODEL_NAMES = list(BASE_SETTINGS)
 SETTINGS_TO_TUNE = {
     "ridge": ("alpha", [1, 100, 10_000, 1_000_000, 100_000_000, 10_000_000_000]),
     "decision_tree": ("max_depth", [2, 3, 5, 8, 12]),
-    "random_forest": ("max_depth", [6, 10, 14]),
-    "gradient_boosting": ("max_depth", [2, 3, 5, 7]),
+    "random_forest": ("max_depth", [6, 10, 14, 20]),
+    "gradient_boosting": ("max_depth", [2, 3, 5, 7, 10]),
 }
 
 

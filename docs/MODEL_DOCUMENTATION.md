@@ -6,11 +6,16 @@ All numbers below come from the executed notebooks in `notebooks/` (run on GitHu
 
 Estimate the price in UGX per unit of one commodity, in one market, for Retail or Wholesale, for a chosen month. A series is one commodity + market + price type. Maize and Maize (white) are separate commodities; units (KG, L) and price types are never mixed.
 
-## Request-date rule
+## Which months can be estimated
 
-A request made in month M can ask for target months up to **M + 6**, counted from the request date. A request in February 2027 covers up to August 2027; March 2027 covers up to September 2027 (`project57.forecast.last_supported_month`, tested). Target months do not need to exist in the data.
+For each target month T the model starts from the latest recorded month before T (the origin) and predicts the price `T - origin` months later. The record of month T is never read, so an estimate for a month inside the data is a model estimate and not a lookup. Target months do not need to exist in the data.
 
-For each target month T the model starts from the latest recorded month before T (the origin) and predicts the price `T - origin` months later. The record of month T is never read, so an estimate for a month inside the data is a model estimate and not a lookup. Horizons are trained at 1, 2, 3, 4, 5, 6, 9, 12, 15 and 18 months, because the data ends months before a request date. A target more than 18 months after a series' last record gets no estimate.
+What can be estimated depends on the model and on the series' own history, not on a calendar rule (`project57.forecast.unsupported_reason`, tested):
+
+- the series needs at least 12 records before T, and
+- T may be at most 18 months after the latest earlier record, the longest horizon the model was trained on (horizons 1-6, 9, 12, 15 and 18).
+
+Otherwise no estimate is produced and the app says why. Only horizons of 1-6, 9 and 12 months were scored on held-out data (validation and test windows are 12 months long). Other horizons (7, 8, 10, 11 and 13-18) are estimated but marked `validated = False`.
 
 **Frequency limit.** The data has one price per month (dated the 15th). Estimates are monthly. Daily estimates are not produced: daily interpolation of monthly data has not been approved and is not implemented.
 
@@ -63,7 +68,7 @@ Chronological split by target month: training up to July 2024; validation origin
 ## Limitations
 
 - Monthly data only; no daily estimates.
-- Horizons of 13-18 months (needed when a request is made long after a series' last record) cannot be validated: the validation and test windows are 12 months long. Such estimates are marked `validated = False`.
+- Horizons of 13-18 months (a month far after a series' last record) cannot be validated, and horizons of 7, 8, 10 and 11 months were not scored on their own. Such estimates are marked `validated = False`.
 - Validation has few rows at 9 and 12 months, and no rows for Maize, Plantains and Rice, which have no recent records. Wholesale exists for five commodities only.
 - Most series are short (many start in 2020-21), and prices are nominal UGX.
 - The gain over simple baselines is modest (about 8% in MAE on validation, 13% on test) and is not shown at 9-12 months. Errors are large in absolute terms for high-priced commodities.

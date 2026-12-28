@@ -5,7 +5,7 @@
 * features.py    turn monthly price series into a table of features and targets
 * evaluation.py  chronological split, baselines, metrics
 * models.py      scikit-learn pipelines for the candidate models, save/load with joblib
-* forecast.py    estimates and forecasts up to six months after a request date
+* forecast.py    monthly price estimates from the saved model
 * trends.py      filters and summaries used by the dashboard (dashboard/app.py)
 """
 

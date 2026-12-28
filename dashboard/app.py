@@ -18,8 +18,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))   # works w
 
 from project57 import trends                                            # noqa: E402
 from project57.data import SERIES_KEY, load_food_data                   # noqa: E402
-from project57.features import HORIZONS, MAX_VALIDATED_HORIZON, MIN_RECORDS  # noqa: E402
-from project57.forecast import estimate_prices, last_supported_month    # noqa: E402
+from project57.features import MAX_VALIDATED_HORIZON                     # noqa: E402
+from project57.forecast import estimate_prices, unsupported_reason      # noqa: E402
 from project57.models import load_model                                 # noqa: E402
 
 plt.rcParams["figure.dpi"] = 100
@@ -84,38 +84,31 @@ estimate_view, trends_view = st.tabs(["Price estimate", "Historical trends"])
 
 # ---- Price estimate (saved model) ----------------------------------------------------------------
 with estimate_view:
-    today = pd.Timestamp.today().normalize()
-    last_month = last_supported_month(today)
     st.write(f"Estimate the price of **{commodity}** in **{market}** ({pricetype}, UGX per {unit}) for one month.")
-    st.caption(f"A request made today ({today.date()}) can ask for months up to {last_month}, six months after the request month. "
-               "The data has one price per month, so estimates are monthly.")
-    default = pd.Period(today, "M") + 1
-    years = list(range(2007, last_month.year + 1))
+    last_record = full_series["month"].max()
+    st.caption(f"The latest record of this series is {last_record}. The data has one price per month, so estimates are monthly. "
+               "An estimate is only given when the series has enough history and the month is not too far after its last record.")
+    default = last_record + 1
+    years = list(range(2007, food["month"].max().year + 3))
     year_column, month_column = st.columns(2)
     year = year_column.selectbox("Year", years, index=years.index(default.year), key="estimate_year")
     month = month_column.selectbox("Month", list(range(1, 13)), index=default.month - 1, key="estimate_month",
                                    format_func=lambda number: calendar.month_name[number])
     target = pd.Period(year=year, month=month, freq="M")
-    recorded_months = full_series["month"]
-    earlier = recorded_months[recorded_months < target]
-    if target > last_month:
-        st.warning(f"{calendar.month_name[month]} {year} is too far ahead. Estimates are available up to {last_month}.")
-    elif len(earlier) < MIN_RECORDS:
-        st.warning(f"There is not enough history to estimate {calendar.month_name[month]} {year}. The model needs at least {MIN_RECORDS} "
-                   f"recorded months before the requested month, and this series has {len(earlier)}.")
-    elif (target - earlier.iloc[-1]).n > max(HORIZONS):
-        st.warning(f"The latest record of this series before {calendar.month_name[month]} {year} is {earlier.iloc[-1]}, more than "
-                   f"{max(HORIZONS)} months earlier. The model does not estimate that far ahead of the last record.")
+    reason = unsupported_reason(full_series["month"], target)
+    if reason:
+        st.warning(reason)
     else:
-        result = estimate_prices(food, load_price_model(), today, first_target=target, series=full_series[SERIES_KEY].drop_duplicates())
+        result = estimate_prices(food, load_price_model(), target, series=full_series[SERIES_KEY].drop_duplicates())
         row = result.iloc[0]
         origin_price = full_series.loc[full_series["month"] == row["origin_month"], "price"].iloc[0]
         st.metric("Estimated price", f"{row['estimate_ugx']:,.0f} UGX per {unit}")
         st.write(f"Estimate for **{calendar.month_name[month]} {year}**, made from the record of **{row['origin_month']}** "
                  f"({origin_price:,.0f} UGX per {unit}), {row['horizon']} month(s) earlier.")
         if not row["validated"]:
-            st.warning(f"This is {row['horizon']} months after the latest record. The model was only checked on held-out data up to "
-                       f"{MAX_VALIDATED_HORIZON} months ahead, so treat this estimate as indicative.")
+            st.warning(f"The model was scored on held-out data only for horizons of 1-6, 9 and 12 months. This estimate is "
+                       f"{row['horizon']} months after the latest earlier record, so treat it as indicative"
+                       + (f" (beyond {MAX_VALIDATED_HORIZON} months it could not be validated at all)." if row["horizon"] > MAX_VALIDATED_HORIZON else "."))
         already = full_series.loc[full_series["month"] == target, "price"]
         if not already.empty:
             st.caption(f"For comparison, the recorded price for this month is {already.iloc[0]:,.0f}. The estimate did not use it.")

@@ -4,7 +4,7 @@ Project 57 uses the WFP Uganda food price data to (1) train and evaluate a machi
 
 ## Objectives
 
-1. A trained, evaluated model that estimates the price (UGX per unit) of a food commodity in a market, for Retail or Wholesale, for a chosen month, up to six months after the day the request is made.
+1. A trained, evaluated model that estimates the price (UGX per unit) of a food commodity in a market, for Retail or Wholesale, for a chosen month, when the series has enough history and the month is not too far after its last record.
 2. A Streamlit app (`dashboard/app.py`) with a "Price estimate" tab (saved model) and a "Historical trends" tab (recorded prices by district, market, category, commodity, price type and date range).
 
 Not included: authentication, payments, live data, automatic updates, external datasets.
@@ -55,8 +55,8 @@ The notebooks in the repository are already executed, so their outputs can be re
 1. **Clean** (notebook 02): keep food commodities, flag suspicious prices, review each flagged record. No price is changed or deleted.
 2. **Features** (notebooks 02/`features.py`): each row asks "it is month X, what will this series cost h months later?". Features use only records from month X or earlier: current price, recent changes, rolling averages, the same calendar month in earlier years, target calendar month, commodity, market, price type, location. `usdprice` is not used. The target is the log change of the UGX price, converted back to UGX.
 3. **Models** (notebook 03): four baselines (last price, drift, seasonal naive, same-month mean) and five models (Linear Regression, Decision Tree, Random Forest, Gradient Boosting, XGBoost). All models use the same features, the same chronological split and fixed settings; only Random Forest had a limited search (inside the training period).
-4. **Evaluation and selection** (notebook 04): fixed rule, then one check on the test period, then the final model is saved.
-5. **Request dates** (`forecast.py`): a request made in month M covers target months up to M + 6 (February 2027: up to August 2027). For each target month the model starts from the latest recorded month before it; the record of the target month is never used.
+4. **Evaluation and selection** (notebook 04): a rule fixed in advance selects the model, then one check on the test period, then the final model is saved. The selected model is **Gradient Boosting** (validation MAE 600.91 UGX against 602.50 for Random Forest; the two are effectively tied).
+5. **Monthly estimates** (`forecast.py`): for a chosen month the model starts from the latest recorded month before it; the record of the chosen month is never used. A month is estimated only if the series has at least 12 earlier records and the month is at most 18 months after the latest earlier record. Otherwise the app explains why no estimate is given. Horizons beyond 12 months (and 7, 8, 10, 11) were not scored on held-out data and are labelled as such.
 
 ## Evaluation approach
 

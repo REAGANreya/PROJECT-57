@@ -1,8 +1,10 @@
 import numpy as np
 import pandas as pd
+from sklearn.ensemble import GradientBoostingRegressor
 
 from project57.features import CATEGORICAL_FEATURES, NUMERIC_FEATURES, build_model_table
-from project57.models import FEATURE_COLUMNS, MODEL_NAMES, fit_and_predict, load_model, make_model, save_model
+from project57.models import (BASE_SETTINGS, FEATURE_COLUMNS, MODEL_FILE, MODEL_NAMES, RANDOM_STATE, fit_and_predict, load_model,
+                              make_model, save_model)
 from helpers import make_food
 
 SMALL = {"random_forest": {"n_estimators": 5}, "gradient_boosting": {"n_estimators": 5}, "xgboost": {"n_estimators": 5}}
@@ -65,3 +67,16 @@ def test_model_can_be_saved_and_loaded(tmp_path):
     save_model(pipeline, tmp_path / "model.joblib")
     loaded = load_model(tmp_path / "model.joblib")
     assert np.allclose(pipeline.predict(table[FEATURE_COLUMNS]), loaded.predict(table[FEATURE_COLUMNS]))
+
+
+def test_saved_model_is_the_selected_gradient_boosting_with_the_documented_settings():
+    if not MODEL_FILE.exists():
+        raise AssertionError("models/price_model.joblib is missing")
+    pipeline = load_model()
+    model = pipeline.named_steps["model"]
+    assert isinstance(model, GradientBoostingRegressor)
+    parameters = model.get_params()
+    for name, value in BASE_SETTINGS["gradient_boosting"].items():
+        assert parameters[name] == value, name
+    assert parameters["random_state"] == RANDOM_STATE
+    assert list(pipeline.named_steps["prepare"].feature_names_in_) == FEATURE_COLUMNS

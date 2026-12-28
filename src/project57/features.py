@@ -12,10 +12,11 @@ import pandas as pd
 
 from .data import SERIES_KEY
 
-# Months ahead. The data ends months before a request date, so a request needs horizons from 1 month
-# up to (months since the last record + 6). 12 months is the longest horizon that can be validated.
+# Months ahead. The data of a series often ends months before the month to estimate, so horizons run from
+# 1 to 18 months after the latest record. 12 months is the longest horizon that can be validated.
 HORIZONS = [1, 2, 3, 4, 5, 6, 9, 12, 15, 18]
 MAX_VALIDATED_HORIZON = 12
+VALIDATED_HORIZONS = [h for h in HORIZONS if h <= MAX_VALIDATED_HORIZON]   # the horizons that were scored on held-out data
 CHANGE_LAGS = [1, 3, 6, 12]   # compare today's price with the price this many months ago
 ROLL_WINDOWS = [3, 6, 12]     # averages over the last 3, 6 and 12 months
 MIN_RECORDS = 12              # a series needs at least 12 records before it is used as an origin

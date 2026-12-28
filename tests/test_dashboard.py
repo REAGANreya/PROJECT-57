@@ -5,7 +5,7 @@ import pandas as pd
 from streamlit.testing.v1 import AppTest
 
 from project57.data import SERIES_KEY, load_food_data
-from project57.forecast import estimate_prices, last_supported_month
+from project57.forecast import estimate_prices
 from project57.models import load_model
 from helpers import real_data
 
@@ -83,8 +83,7 @@ def test_estimate_comes_from_the_saved_model():
     app = choose(run(), "Owino", "Maize", "Wholesale", 2020, 6)
     food = load_food_data()
     series = food[(food["market"] == "Owino") & (food["commodity"] == "Maize") & (food["pricetype"] == "Wholesale")]
-    expected = estimate_prices(food, load_model(), pd.Timestamp.today().normalize(), first_target="2020-06",
-                               series=series[SERIES_KEY].drop_duplicates()).iloc[0]["estimate_ugx"]
+    expected = estimate_prices(food, load_model(), "2020-06", series=series[SERIES_KEY].drop_duplicates()).iloc[0]["estimate_ugx"]
     assert estimated_price(app)[0].value == f"{expected:,.0f} UGX per KG"
     recorded = series[series["month"] == pd.Period("2020-06", "M")]["price"].iloc[0]
     assert abs(expected - recorded) > 0.01                     # a model estimate, not the recorded price
@@ -100,15 +99,19 @@ def test_retail_and_wholesale_are_offered_separately_with_the_unit():
 
 
 @real_data
-def test_month_too_far_ahead_is_refused():
-    last = last_supported_month(pd.Timestamp.today().normalize())
-    app = run()
-    if last.month == 12:
-        return                                                 # the year list ends at the last supported month
-    app.selectbox(key="estimate_year").select(last.year).run()
-    app.selectbox(key="estimate_month").select(last.month + 1).run()
+def test_month_far_after_the_last_record_is_refused():
+    app = run()                                               # default: Adjumani Beans, last record 2026-07
+    app.selectbox(key="estimate_year").select(2028).run()
+    app.selectbox(key="estimate_month").select(12).run()
     assert not app.exception and not estimated_price(app)
-    assert any("too far ahead" in w.value for w in app.warning)
+    assert any("more than 18 months earlier" in w.value for w in app.warning)
+
+
+@real_data
+def test_default_month_is_estimated_by_the_saved_model_and_labelled():
+    app = run()
+    assert len(estimated_price(app)) == 1
+    assert any(c.value.startswith("Model: Gradient Boosting") for c in app.caption)
 
 
 @real_data

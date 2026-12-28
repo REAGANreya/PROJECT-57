@@ -1,4 +1,4 @@
-"""Uganda food prices: price estimate (saved Random Forest model) and historical price trends.
+"""Uganda food prices: price estimate (saved model) and historical price trends.
 Run locally with:  streamlit run dashboard/app.py
 
 The estimate tab uses the saved model (models/price_model.joblib). The trends tab shows recorded prices only.
@@ -6,6 +6,7 @@ Prices are compared only when the commodity, price type (Retail or Wholesale) an
 """
 
 import calendar
+import re
 import sys
 from pathlib import Path
 
@@ -127,7 +128,8 @@ with estimate_view:
         finish(ax, f"{commodity} in {market} ({pricetype}): recent records and the estimate", unit)
         st.pyplot(fig)
         plt.close(fig)
-        st.caption("Random Forest trained on the WFP records of all markets (see docs/MODEL_DOCUMENTATION.md for its accuracy). "
+        model_name = re.sub(r"(?<!^)(?=[A-Z])", " ", type(load_price_model().named_steps["model"]).__name__.replace("Regressor", ""))
+        st.caption(f"Model: {model_name}, trained on the WFP records of all markets (accuracy: docs/MODEL_DOCUMENTATION.md). "
                    "The estimate uses only records before the requested month.")
 
 # ---- Historical trends ---------------------------------------------------------------------------

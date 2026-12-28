@@ -22,7 +22,9 @@ Food commodities only (24,169 of 31,940 records). `usdprice` is not used. The ta
 
 **Baselines** (time-series benchmark rules, nothing is fitted except the drift): `naive_last` (the last price stays), `naive_drift` (last price grown by the average training change for that horizon), `seasonal_naive` (same calendar month in the latest earlier year, scaled to today's level), `same_month_mean` (average of that month in the two latest earlier years).
 
-**Models** (ordinary regression on lag features, one pooled model for all series, with the horizon as an input): Linear Regression, Decision Tree, Random Forest, Gradient Boosting and XGBoost, as scikit-learn pipelines. They are not statistical time-series models (no ARIMA, ETS or similar); they forecast through lagged-price, rolling and seasonal features. All five use the same features and the same fixed, conventional settings defined in `src/project57/models.py`. There is no tuning, so no model gets an advantage from search effort.
+**Models** (ordinary regression on lag features, one pooled model for all series, with the horizon as an input): Linear Regression, Decision Tree, Random Forest, Gradient Boosting and XGBoost, as scikit-learn pipelines. They are not statistical time-series models (no ARIMA, ETS or similar); they forecast through lagged-price, rolling and seasonal features. All five use the same features and fixed settings defined in `src/project57/models.py`. Only Random Forest had a search (see below); the other four keep conventional settings. This gives Random Forest a small tuning advantage, not a disadvantage.
+
+**Random Forest search.** Depth (8, 12, 16) and minimum leaf size (10, 20, 40) were compared on a time split inside the training data: fit on rows with targets up to January 2024 (91,813 rows), check on rows with targets February to July 2024 (5,895 rows). Validation and test data were not used. Depth 8 was clearly worse (MAE 508-510). All other combinations were within 1% (490.66 to 495.43). The best, depth 16 with minimum leaf 10, is at the edge of the grid and is used; the flat result means further search is unlikely to matter.
 
 ## Evaluation design
 
@@ -32,8 +34,8 @@ Chronological split by target month: training up to July 2024; validation origin
 
 | Method | MAE | RMSE | R² | Fit time |
 |---|---|---|---|---|
-| Random Forest | 595.18 | 1,846.83 | 0.86 | 14 s |
-| Gradient Boosting | 600.91 | 1,871.13 | 0.86 | 39 s |
+| Gradient Boosting | 600.91 | 1,871.13 | 0.86 | 30 s |
+| Random Forest | 602.50 | 1,877.16 | 0.86 | 12 s |
 | XGBoost | 606.47 | 1,863.94 | 0.86 | 1 s |
 | Decision Tree | 614.65 | 1,868.49 | 0.86 | 1 s |
 | naive_drift (best baseline) | 650.08 | 2,085.49 | 0.83 | |
@@ -42,21 +44,21 @@ Chronological split by target month: training up to July 2024; validation origin
 | same_month_mean | 793.56 | 2,107.47 | 0.82 | |
 | seasonal_naive | 866.41 | 2,180.12 | 0.81 | |
 
-- MAE ratio against naive_drift (bootstrap interval): Random Forest 0.92 (0.89-0.95), Gradient Boosting 0.92 (0.89-0.95), XGBoost 0.93 (0.90-0.97), Decision Tree 0.95 (0.92-0.97), Linear Regression 1.00 (0.95-1.08, similar).
+- MAE ratio against naive_drift (bootstrap interval): Gradient Boosting 0.92 (0.89-0.95), Random Forest 0.93 (0.89-0.96), XGBoost 0.93 (0.90-0.97), Decision Tree 0.95 (0.92-0.97), Linear Regression 1.00 (0.95-1.08, similar).
 - Origin months (of 12) in which the model beats naive_drift: Gradient Boosting 10, Random Forest 9, Decision Tree 8, XGBoost 7, Linear Regression 5.
-- By horizon: Random Forest, Gradient Boosting and XGBoost are better than the best baseline at 2-6 months and not shown to be better at 1, 9 and 12 months (validation has 1,016 rows at 9 months and 260 at 12). Linear Regression has the lowest MAE at 9 and 12 months but is not better than the baselines elsewhere.
-- By commodity (ratio to the best baseline, point estimates): Random Forest is below 1 for 10 of 13 commodities, and above 1 for Cassava (fresh) 1.05, Millet 1.04 and Oil (vegetable) 1.01. Maize, Plantains and Rice have no validation rows.
+- By horizon: the three ensembles are better than the best baseline at 2-6 months and not shown to be better at 1, 9 and 12 months (validation has 1,016 rows at 9 months and 260 at 12). Linear Regression has the lowest MAE at 9 and 12 months but is not better than the baselines elsewhere.
+- By commodity (Gradient Boosting, ratio to the best baseline, point estimates): below 1 for 9 of 13 commodities, 1.00 for Cassava (fresh), above 1 for Cassava flour (1.03), Oil (vegetable) (1.05) and Millet (1.07). Maize, Plantains and Rice have no validation rows.
 - R² is between 0.81 and 0.87 for every method, so it does not separate them. Linear Regression has the lowest RMSE but no MAE gain.
 
-**Selection.** The rule was fixed before looking at the test period: a model is eligible if the upper limit of its bootstrap MAE ratio is below 1 and it beats the best baseline in at least 9 of 12 origin months; the eligible model with the lowest MAE is selected. Random Forest (9/12) and Gradient Boosting (10/12) are eligible; XGBoost (7/12), Decision Tree (8/12) and Linear Regression are not. **Random Forest** has the lower MAE (595.18 against 600.91) and is selected. The two are close: their intervals are identical, so the data do not show that Random Forest is better than Gradient Boosting. The choice follows the stated rule.
+**Selection.** The rule was fixed before looking at the test period: a model is eligible if the upper limit of its bootstrap MAE ratio is below 1 and it beats the best baseline in at least 9 of 12 origin months; the eligible model with the lowest MAE is selected. Random Forest (9/12) and Gradient Boosting (10/12) are eligible; XGBoost (7/12), Decision Tree (8/12) and Linear Regression (5/12) are not. **Gradient Boosting** has the lower MAE (600.91 against 602.50) and is selected. The gap is 0.3% and the bootstrap intervals overlap almost entirely, so Gradient Boosting and Random Forest are effectively tied; the rule decides, not a proven difference. An earlier run of this project, before the Random Forest search, used untuned Random Forest settings (depth 12, minimum leaf 20), scored 595.18 on validation and selected Random Forest. The searched settings were kept because they were chosen without validation data; choosing the earlier setting afterwards because it scored better on validation would be selection on the validation set.
 
-**Test period (10,378 rows).** Random Forest: MAE 695.54, RMSE 2,046.86, R² 0.88. Best baseline (naive_last): 801.63, 2,339.20, 0.85. MAE ratio 0.87 (0.83-0.90).
+**Test period (10,378 rows).** Gradient Boosting: MAE 699.49, RMSE 2,051.88, R² 0.88. Best baseline (naive_last): 801.63, 2,339.20, 0.85. MAE ratio 0.87 (0.83-0.91). Ahead of the best baseline at every horizon from 1 to 12 months.
 
-**Final model.** Random Forest (100 trees, depth 12, minimum leaf 20) refitted on all 163,339 rows and saved to `models/price_model.joblib` (4.5 MB). Load it with `project57.models.load_model()`.
+**Final model.** Gradient Boosting (100 trees, depth 3, learning rate 0.08, subsample 0.7, minimum leaf 40) refitted on all 163,339 rows and saved to `models/price_model.joblib` (about 0.05 MB). Load it with `project57.models.load_model()`. The dashboard's estimate tab uses this file.
 
 ## Suspicious prices
 
-224 food records are flagged. Review verdicts: 4 strongly suspected errors, 49 possible, 23 uncertain, 148 plausible movements (`data/processed/flagged_records_review.csv`). The Gulu Maize (white) record of UGX 2 per KG (June 2021) is among the strongly suspected. Nothing is removed from the data. Re-running every model on versions without the strongly suspected errors, and without all flagged records, changed model MAE by between -1.29% and +0.89% on the same 15,889 rows (Random Forest +0.34% and -0.22%). The 1.8% of rows that touch a flagged record hold about 11% of the absolute error and 22-24% of the squared error.
+224 food records are flagged. Review verdicts: 4 strongly suspected errors, 49 possible, 23 uncertain, 148 plausible movements (`data/processed/flagged_records_review.csv`). The Gulu Maize (white) record of UGX 2 per KG (June 2021) is among the strongly suspected. Nothing is removed from the data. Re-running every model on versions without the strongly suspected errors, and without all flagged records, changed model MAE by between -1.29% and +0.89% on the same 15,889 rows (Gradient Boosting +0.52% and +0.63%). The 1.8% of rows that touch a flagged record hold about 11% of the absolute error and 22-24% of the squared error.
 
 ## Limitations
 

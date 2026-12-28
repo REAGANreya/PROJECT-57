@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 
-RAW_CSV = Path(__file__).resolve().parents[2] / "wfp_food_prices_uga.csv"
+RAW_CSV = Path(__file__).resolve().parents[2] / "data" / "raw" / "wfp_food_prices_uga.csv"
 
 # SHA-256 of the original file: lets us prove that the data was not modified.
 ORIGINAL_SHA256 = "d61552b3e9f5c65435386733a1fdd0c2061923842547e0b2d98f377f60b7bc10"

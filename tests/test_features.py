@@ -16,7 +16,7 @@ def test_same_month_feature_looks_at_the_past_only():
     origin = pd.Period("2022-06", "M")                      # position 29
     # target month is 2022-09; one year earlier is 2021-09, which is 9 months before the origin
     expected = np.log(price[pd.Period("2021-09", "M")]) - np.log(price[origin])
-    assert np.isclose(features.loc[origin, "same_month_1y_rel"], expected)
+    assert np.isclose(features.loc[origin, "same_month_last_rel"], expected)
 
 
 def test_features_do_not_change_when_later_prices_change():
@@ -70,5 +70,14 @@ def test_real_model_table():
     table = build_model_table(load_food_data())
     assert len(table) > 50_000
     assert {"Maize", "Maize (white)"} <= set(table["commodity"])
-    assert set(table["horizon"]) == {1, 3, 6, 9, 12}
+    assert set(table["horizon"]) == {1, 2, 3, 4, 5, 6, 9, 12, 15, 18}
     assert set(table["unit"]) == {"KG", "L"}
+
+
+def test_same_month_features_for_a_horizon_longer_than_a_year():
+    price = grid([100.0 + i for i in range(60)])
+    features = features_for_one_series(price, horizon=15)
+    origin = pd.Period("2023-06", "M")                      # target 2024-09; the latest earlier 9s are 2022-09 and 2021-09
+    now = np.log(price[origin])
+    assert np.isclose(features.loc[origin, "same_month_last_rel"], np.log(price[pd.Period("2022-09", "M")]) - now)
+    assert np.isclose(features.loc[origin, "same_month_prev_rel"], np.log(price[pd.Period("2021-09", "M")]) - now)

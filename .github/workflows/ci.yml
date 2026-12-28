@@ -3,7 +3,7 @@ name: tests-and-notebooks
 
 on:
   push:
-    branches: [audit/initial-technical-audit]
+    branches: [cleanup/model-and-trend-dashboard]
   workflow_dispatch:
 
 jobs:
@@ -22,12 +22,14 @@ jobs:
       - name: Tests
         run: pytest -q
       - name: Execute the notebooks in order (outputs are stored in the notebooks)
+        if: ${{ !cancelled() }}
         run: jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=3600 notebooks/0*.ipynb
-      - name: Keep the executed notebooks and reports
+      - name: Keep the executed notebooks and outputs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: executed-notebooks-and-reports
+          name: executed-notebooks-and-outputs
           path: |
             notebooks/
-            reports/
+            data/processed/
+            models/

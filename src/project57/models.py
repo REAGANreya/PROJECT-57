@@ -5,10 +5,12 @@ is learned from the training rows only, when `fit` is called on the training dat
 """
 
 import time
+from pathlib import Path
 
+import joblib
 import pandas as pd
 from sklearn.compose import ColumnTransformer
-from sklearn.ensemble import GradientBoostingRegressor, HistGradientBoostingRegressor, RandomForestRegressor
+from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LinearRegression, Ridge
 from sklearn.metrics import mean_absolute_error
@@ -29,7 +31,6 @@ BASE_SETTINGS = {
     "decision_tree": {"max_depth": 6, "min_samples_leaf": 50},
     "random_forest": {"n_estimators": 100, "max_depth": 12, "min_samples_leaf": 20, "max_features": 0.33, "n_jobs": -1},
     "gradient_boosting": {"n_estimators": 100, "learning_rate": 0.08, "max_depth": 3, "subsample": 0.7, "min_samples_leaf": 40},
-    "hist_gradient_boosting": {"learning_rate": 0.06, "max_iter": 300, "max_leaf_nodes": 31, "min_samples_leaf": 40},
 }
 MODEL_NAMES = list(BASE_SETTINGS)
 
@@ -39,8 +40,7 @@ SETTINGS_TO_TUNE = {
     "ridge": ("alpha", [1, 100, 10_000, 1_000_000, 100_000_000, 10_000_000_000]),
     "decision_tree": ("max_depth", [2, 3, 5, 8, 12]),
     "random_forest": ("max_depth", [6, 10, 14]),
-    "gradient_boosting": ("max_depth", [2, 3, 5, 7, 10]),
-    "hist_gradient_boosting": ("max_leaf_nodes", [8, 31, 100]),
+    "gradient_boosting": ("max_depth", [2, 3, 5, 7]),
 }
 
 
@@ -70,8 +70,6 @@ def make_model(name, **settings):
         model = RandomForestRegressor(random_state=RANDOM_STATE, **settings)
     elif name == "gradient_boosting":
         model = GradientBoostingRegressor(random_state=RANDOM_STATE, **settings)
-    elif name == "hist_gradient_boosting":
-        model = HistGradientBoostingRegressor(random_state=RANDOM_STATE, **settings)
     else:
         raise ValueError(f"unknown model: {name}")
     return Pipeline([("prepare", make_preprocessing()), ("model", model)])
@@ -113,3 +111,17 @@ def fit_and_predict(train, evaluation, settings=None, model_names=None):
         evaluation[f"pred_{name}"] = to_ugx(evaluation["price_now"], pipeline.predict(evaluation[FEATURE_COLUMNS]))
         seconds[name] = round(time.time() - started, 1)
     return evaluation, seconds
+
+
+MODEL_FILE = Path(__file__).resolve().parents[2] / "models" / "price_model.joblib"
+
+
+def save_model(pipeline, path=MODEL_FILE, compress=3):
+    """Save a fitted pipeline (preprocessing + model) with joblib."""
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump(pipeline, path, compress=compress)
+
+
+def load_model(path=MODEL_FILE):
+    """Load a pipeline saved with save_model."""
+    return joblib.load(path)

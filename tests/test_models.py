@@ -4,10 +4,10 @@ import pandas as pd
 from project57.evaluation import chronological_split
 from project57.features import CATEGORICAL_FEATURES, NUMERIC_FEATURES, build_model_table
 from project57.models import (BASE_SETTINGS, FEATURE_COLUMNS, MODEL_NAMES, SETTINGS_TO_TUNE, choose_settings,
-                              fit_and_predict, make_model)
+                              fit_and_predict, load_model, make_model, save_model)
 from helpers import make_food
 
-SMALL = {"random_forest": {"n_estimators": 5}, "gradient_boosting": {"n_estimators": 5}, "hist_gradient_boosting": {"max_iter": 20}}
+SMALL = {"random_forest": {"n_estimators": 5}, "gradient_boosting": {"n_estimators": 5}}
 
 
 def training_table():
@@ -19,9 +19,9 @@ def training_table():
     return build_model_table(food, horizons=[1, 6])
 
 
-def test_six_candidates_fit_and_predict():
+def test_five_candidates_fit_and_predict():
     table = training_table()
-    assert MODEL_NAMES == ["linear_regression", "ridge", "decision_tree", "random_forest", "gradient_boosting", "hist_gradient_boosting"]
+    assert MODEL_NAMES == ["linear_regression", "ridge", "decision_tree", "random_forest", "gradient_boosting"]
     predictions, seconds = fit_and_predict(table, table, settings=SMALL)
     for name in MODEL_NAMES:
         assert predictions[f"pred_{name}"].notna().all() and (predictions[f"pred_{name}"] > 0).all()
@@ -69,3 +69,11 @@ def test_commodities_get_separate_columns():
     assert any("commodity_Maize" in n for n in names) and any("commodity_Beans" in n for n in names)
     assert set(CATEGORICAL_FEATURES) == {"commodity", "market", "pricetype"}
     assert not any("usd" in column.lower() for column in FEATURE_COLUMNS)
+
+
+def test_model_can_be_saved_and_loaded(tmp_path):
+    table = training_table()
+    pipeline = make_model("ridge").fit(table[FEATURE_COLUMNS], table["target_log_change"])
+    save_model(pipeline, tmp_path / "model.joblib")
+    loaded = load_model(tmp_path / "model.joblib")
+    assert np.allclose(pipeline.predict(table[FEATURE_COLUMNS]), loaded.predict(table[FEATURE_COLUMNS]))

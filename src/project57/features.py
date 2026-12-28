@@ -12,7 +12,10 @@ import pandas as pd
 
 from .data import SERIES_KEY
 
-HORIZONS = [1, 3, 6, 9, 12]   # months ahead (the farmer may ask up to 6 months from today; data ends months earlier)
+# Months ahead. The data ends months before a request date, so a request needs horizons from 1 month
+# up to (months since the last record + 6). 12 months is the longest horizon that can be validated.
+HORIZONS = [1, 2, 3, 4, 5, 6, 9, 12, 15, 18]
+MAX_VALIDATED_HORIZON = 12
 CHANGE_LAGS = [1, 3, 6, 12]   # compare today's price with the price this many months ago
 ROLL_WINDOWS = [3, 6, 12]     # averages over the last 3, 6 and 12 months
 MIN_RECORDS = 12              # a series needs at least 12 records before it is used as an origin
@@ -22,7 +25,7 @@ NUMERIC_FEATURES = (
     + [f"change_{k}m" for k in CHANGE_LAGS]
     + [f"roll_mean_{w}m_rel" for w in ROLL_WINDOWS]
     + [f"roll_std_{w}m" for w in ROLL_WINDOWS]
-    + ["same_month_1y_rel", "same_month_2y_rel", "same_month_mean_rel", "latitude", "longitude", "is_refugee_settlement"]
+    + ["same_month_last_rel", "same_month_prev_rel", "same_month_mean_rel", "latitude", "longitude", "is_refugee_settlement"]
 )
 CATEGORICAL_FEATURES = ["commodity", "market", "pricetype"]
 
@@ -58,13 +61,15 @@ def features_for_one_series(price, horizon):
         out[f"roll_mean_{w}m_rel"] = window.mean() - log_price
         out[f"roll_std_{w}m"] = log_price.rolling(w, min_periods=2).std()
 
-    # Same calendar month as the target, one and two years earlier. The month "target - 12" is
-    # "origin - (12 - horizon)", so it lies in the past for every horizon up to 12.
-    same_month_1y = log_price.shift(12 - horizon)
-    same_month_2y = log_price.shift(24 - horizon)
-    out["same_month_1y_rel"] = same_month_1y - log_price
-    out["same_month_2y_rel"] = same_month_2y - log_price
-    out["same_month_mean_rel"] = pd.concat([same_month_1y, same_month_2y], axis=1).mean(axis=1) - log_price
+    # The same calendar month as the target in the two most recent earlier years. The target is `horizon`
+    # months after the origin; going back 12 * years_back months from it lands `12 * years_back - horizon`
+    # months before the origin, so it is always in the past (years_back = ceil(horizon / 12)).
+    years_back = -(-horizon // 12)
+    same_month_last = log_price.shift(12 * years_back - horizon)
+    same_month_prev = log_price.shift(12 * (years_back + 1) - horizon)
+    out["same_month_last_rel"] = same_month_last - log_price
+    out["same_month_prev_rel"] = same_month_prev - log_price
+    out["same_month_mean_rel"] = pd.concat([same_month_last, same_month_prev], axis=1).mean(axis=1) - log_price
 
     # Target: the price `horizon` months later. shift(-h) looks forward and is used ONLY for the target.
     out["target_price"] = price.shift(-horizon)

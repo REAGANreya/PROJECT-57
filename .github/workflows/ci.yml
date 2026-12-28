@@ -18,9 +18,16 @@ jobs:
       - name: Install
         run: |
           pip install -r requirements.txt
-          pip install -e .
+          pip install -e ".[notebooks,dev]"
       - name: Tests
         run: pytest -q
+      - name: Start the Streamlit app and check that it answers
+        run: |
+          streamlit run dashboard/app.py --server.headless true --server.port 8601 > app.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:8601/_stcore/health && break; sleep 2; done
+          curl -sf http://localhost:8601/_stcore/health && echo " app is up"
+          curl -sf http://localhost:8601/ > /dev/null && echo "start page served"
+          cat app.log
       - name: Execute the notebooks in order (outputs are stored in the notebooks)
         if: ${{ !cancelled() }}
         run: jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=3600 notebooks/0*.ipynb

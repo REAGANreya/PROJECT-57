@@ -17,15 +17,15 @@ The data has one price per month (always dated the 15th), so estimates are month
 
 ## Technologies
 
-Python, Jupyter, pandas, NumPy, Matplotlib, seaborn, scikit-learn, joblib, Streamlit, pytest.
+Python, Jupyter, pandas, NumPy, Matplotlib, seaborn, scikit-learn, XGBoost, joblib, Streamlit, pytest.
 
 ## Structure
 
 ```
 data/raw/           the original CSV (read only)
-data/processed/     tables written by the notebooks (flagged-record review, validation predictions, settings)
+data/processed/     tables written by the notebooks (flagged-record review, validation predictions)
 notebooks/          01 EDA, 02 cleaning and features, 03 baselines and models, 04 evaluation, selection and saving
-models/             the saved model (price_model.joblib) and its model card
+models/             the saved model (price_model.joblib)
 dashboard/app.py    the Streamlit dashboard
 src/project57/      small shared modules used by the notebooks and the dashboard
 tests/              automated tests
@@ -54,7 +54,7 @@ The notebooks in the repository are already executed, so their outputs can be re
 
 1. **Clean** (notebook 02): keep food commodities, flag suspicious prices, review each flagged record. No price is changed or deleted.
 2. **Features** (notebooks 02/`features.py`): each row asks "it is month X, what will this series cost h months later?". Features use only records from month X or earlier: current price, recent changes, rolling averages, the same calendar month in earlier years, target calendar month, commodity, market, price type, location. `usdprice` is not used. The target is the log change of the UGX price, converted back to UGX.
-3. **Models** (notebook 03): four baselines (last price, drift, seasonal naive, same-month mean) and five models (Linear Regression, Ridge, Decision Tree, Random Forest, Gradient Boosting). One setting per model is tuned on a time split inside the training data.
+3. **Models** (notebook 03): four baselines (last price, drift, seasonal naive, same-month mean) and five models (Linear Regression, Decision Tree, Random Forest, Gradient Boosting, XGBoost). All models use the same features, the same chronological split and fixed settings (no tuning).
 4. **Evaluation and selection** (notebook 04): fixed rule, then one check on the test period, then the final model is saved.
 5. **Request dates** (`forecast.py`): a request made in month M covers target months up to M + 6 (February 2027: up to August 2027). For each target month the model starts from the latest recorded month before it; the record of the target month is never used.
 

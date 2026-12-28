@@ -1,6 +1,6 @@
 # Model documentation
 
-All numbers below come from the executed notebooks in `notebooks/` (run on GitHub Actions, Python 3.12, pandas 3, scikit-learn current at the time). Notebook 04 holds the evaluation; this page summarises it.
+All numbers below come from the executed notebooks in `notebooks/` (run on GitHub Actions, Python 3.12, pandas 3, scikit-learn current at the time). Notebook 04 holds the evaluation; this page summarises it. Only XGBoost, scikit-learn, pandas and the other libraries in `requirements.txt` are used.
 
 ## Task
 
@@ -20,40 +20,43 @@ Food commodities only (24,169 of 31,940 records). `usdprice` is not used. The ta
 
 ## Candidates
 
-Baselines: `naive_last`, `naive_drift`, `seasonal_naive`, `same_month_mean`. Models: Linear Regression, Ridge, Decision Tree, Random Forest, Gradient Boosting (scikit-learn pipelines). One setting per model was tuned on a time split inside the training data (Ridge alpha, tree depths). Gradient Boosting's best depth (10) is at the edge of the grid tried. Earlier experiments also tried Histogram Gradient Boosting and Extra Trees; they were dropped because they did not beat Gradient Boosting and Random Forest respectively, and are in the git history of `audit/initial-technical-audit`.
+**Baselines** (time-series benchmark rules, nothing is fitted except the drift): `naive_last` (the last price stays), `naive_drift` (last price grown by the average training change for that horizon), `seasonal_naive` (same calendar month in the latest earlier year, scaled to today's level), `same_month_mean` (average of that month in the two latest earlier years).
+
+**Models** (ordinary regression on lag features, one pooled model for all series, with the horizon as an input): Linear Regression, Decision Tree, Random Forest, Gradient Boosting and XGBoost, as scikit-learn pipelines. They are not statistical time-series models (no ARIMA, ETS or similar); they forecast through lagged-price, rolling and seasonal features. All five use the same features and the same fixed, conventional settings defined in `src/project57/models.py`. There is no tuning, so no model gets an advantage from search effort.
 
 ## Evaluation design
 
-Chronological split by target month: training up to July 2024; validation origins from July 2024, targets up to July 2025; test origins from July 2025, targets up to July 2026. Features never use records after the origin (tested). Settings were chosen without validation data. The test period was used once, for the selected model only. Metrics: MAE and RMSE in UGX per unit, and R². The comparison with the best baseline uses the MAE ratio with a bootstrap interval over whole series.
+Chronological split by target month: training up to July 2024; validation origins from July 2024, targets up to July 2025; test origins from July 2025, targets up to July 2026. Features never use records after the origin (tested). The test period was used once, for the selected model only. Metrics: MAE and RMSE in UGX per unit, and R². The comparison with the best baseline uses the MAE ratio with a bootstrap interval over whole series.
 
 ## Results (validation, 16,413 rows with all baselines)
 
-| Method | MAE | RMSE | R² |
-|---|---|---|---|
-| Random Forest | 599.95 | 1,865.78 | 0.86 |
-| Ridge | 612.24 | 1,940.15 | 0.85 |
-| Decision Tree | 616.55 | 1,881.19 | 0.86 |
-| Gradient Boosting | 622.51 | 1,886.48 | 0.86 |
-| naive_drift (best baseline) | 650.08 | 2,085.49 | 0.83 |
-| naive_last | 650.96 | 2,080.58 | 0.83 |
-| Linear Regression | 652.36 | 1,806.52 | 0.87 |
-| same_month_mean | 793.56 | 2,107.47 | 0.82 |
-| seasonal_naive | 866.41 | 2,180.12 | 0.81 |
+| Method | MAE | RMSE | R² | Fit time |
+|---|---|---|---|---|
+| Random Forest | 595.18 | 1,846.83 | 0.86 | 14 s |
+| Gradient Boosting | 600.91 | 1,871.13 | 0.86 | 39 s |
+| XGBoost | 606.47 | 1,863.94 | 0.86 | 1 s |
+| Decision Tree | 614.65 | 1,868.49 | 0.86 | 1 s |
+| naive_drift (best baseline) | 650.08 | 2,085.49 | 0.83 | |
+| naive_last | 650.96 | 2,080.58 | 0.83 | |
+| Linear Regression | 652.36 | 1,806.52 | 0.87 | 1 s |
+| same_month_mean | 793.56 | 2,107.47 | 0.82 | |
+| seasonal_naive | 866.41 | 2,180.12 | 0.81 | |
 
-- MAE ratio against naive_drift: Random Forest 0.92 (0.89-0.96), Ridge 0.94 (0.93-0.95), Decision Tree 0.95 (0.93-0.97), Gradient Boosting 0.96 (0.91-1.02), Linear Regression 1.00 (0.95-1.08).
-- By horizon: Random Forest and Ridge are better than the best baseline at 2-6 months; at 9 and 12 months the advantage is not shown (few validation rows: 1,016 and 260).
-- By commodity: Random Forest has a lower MAE than the best baseline for 10 of 13 commodities with validation rows; not for Cassava (fresh), Millet and Oil (vegetable). Maize, Plantains and Rice have no validation rows.
-- R² is similar for all methods (0.81 to 0.87), so MAE and the baseline comparison carry the conclusion.
+- MAE ratio against naive_drift (bootstrap interval): Random Forest 0.92 (0.89-0.95), Gradient Boosting 0.92 (0.89-0.95), XGBoost 0.93 (0.90-0.97), Decision Tree 0.95 (0.92-0.97), Linear Regression 1.00 (0.95-1.08, similar).
+- Origin months (of 12) in which the model beats naive_drift: Gradient Boosting 10, Random Forest 9, Decision Tree 8, XGBoost 7, Linear Regression 5.
+- By horizon: Random Forest, Gradient Boosting and XGBoost are better than the best baseline at 2-6 months and not shown to be better at 1, 9 and 12 months (validation has 1,016 rows at 9 months and 260 at 12). Linear Regression has the lowest MAE at 9 and 12 months but is not better than the baselines elsewhere.
+- By commodity (ratio to the best baseline, point estimates): Random Forest is below 1 for 10 of 13 commodities, and above 1 for Cassava (fresh) 1.05, Millet 1.04 and Oil (vegetable) 1.01. Maize, Plantains and Rice have no validation rows.
+- R² is between 0.81 and 0.87 for every method, so it does not separate them. Linear Regression has the lowest RMSE but no MAE gain.
 
-**Selection.** Rule fixed beforehand: bootstrap upper limit below 1 and better than the best baseline in at least 9 of 12 origin months; lowest MAE among eligible models. Ridge (12/12 months) and Random Forest (9/12) are eligible; **Random Forest** is selected. The margin between the two is small. Random Forest was not assumed to win.
+**Selection.** The rule was fixed before looking at the test period: a model is eligible if the upper limit of its bootstrap MAE ratio is below 1 and it beats the best baseline in at least 9 of 12 origin months; the eligible model with the lowest MAE is selected. Random Forest (9/12) and Gradient Boosting (10/12) are eligible; XGBoost (7/12), Decision Tree (8/12) and Linear Regression are not. **Random Forest** has the lower MAE (595.18 against 600.91) and is selected. The two are close: their intervals are identical, so the data do not show that Random Forest is better than Gradient Boosting. The choice follows the stated rule.
 
-**Test period (10,378 rows).** Random Forest: MAE 691.75, RMSE 2,032.10, R² 0.88. Best baseline (naive_last): 801.63, 2,339.20, 0.85. MAE ratio 0.86 (0.82-0.90).
+**Test period (10,378 rows).** Random Forest: MAE 695.54, RMSE 2,046.86, R² 0.88. Best baseline (naive_last): 801.63, 2,339.20, 0.85. MAE ratio 0.87 (0.83-0.90).
 
-**Final model.** Random Forest (100 trees, depth 14, min leaf 20) refitted on all 163,339 rows and saved to `models/price_model.joblib` (7.2 MB) with `models/model_card.json`. Load it with `project57.models.load_model()`.
+**Final model.** Random Forest (100 trees, depth 12, minimum leaf 20) refitted on all 163,339 rows and saved to `models/price_model.joblib` (4.5 MB). Load it with `project57.models.load_model()`.
 
 ## Suspicious prices
 
-224 food records are flagged. Review verdicts: 4 strongly suspected errors, 49 possible, 23 uncertain, 148 plausible movements (`data/processed/flagged_records_review.csv`). The Gulu Maize (white) record of UGX 2 per KG (June 2021) is among the strongly suspected. Nothing is removed from the data. Re-running every model on versions without the strongly suspected errors, and without all flagged records, changed Random Forest MAE by -0.48% and -0.60% (other models between -1.15% and +2.44%) on the same 15,889 rows. The 1.8% of rows that touch a flagged record hold about 11% of the absolute error and 22-24% of the squared error.
+224 food records are flagged. Review verdicts: 4 strongly suspected errors, 49 possible, 23 uncertain, 148 plausible movements (`data/processed/flagged_records_review.csv`). The Gulu Maize (white) record of UGX 2 per KG (June 2021) is among the strongly suspected. Nothing is removed from the data. Re-running every model on versions without the strongly suspected errors, and without all flagged records, changed model MAE by between -1.29% and +0.89% on the same 15,889 rows (Random Forest +0.34% and -0.22%). The 1.8% of rows that touch a flagged record hold about 11% of the absolute error and 22-24% of the squared error.
 
 ## Limitations
 
@@ -61,7 +64,7 @@ Chronological split by target month: training up to July 2024; validation origin
 - Horizons of 13-18 months (needed when a request is made long after a series' last record) cannot be validated: the validation and test windows are 12 months long. Such estimates are marked `validated = False`.
 - Validation has few rows at 9 and 12 months, and no rows for Maize, Plantains and Rice, which have no recent records. Wholesale exists for five commodities only.
 - Most series are short (many start in 2020-21), and prices are nominal UGX.
-- The gain over simple baselines is modest (about 8% in MAE on validation, 14% on test) and is not shown at 9-12 months. Errors are large in absolute terms for high-priced commodities.
+- The gain over simple baselines is modest (about 8% in MAE on validation, 13% on test) and is not shown at 9-12 months. Errors are large in absolute terms for high-priced commodities.
 - One validation and one test window; results may differ in other periods.
 - No external factors (weather, transport, policy) are used.
 - Flagged records are reviewed with data-internal evidence only; none can be confirmed.

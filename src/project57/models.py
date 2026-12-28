@@ -23,11 +23,12 @@ from .features import CATEGORICAL_FEATURES, NUMERIC_FEATURES
 FEATURE_COLUMNS = NUMERIC_FEATURES + CATEGORICAL_FEATURES
 RANDOM_STATE = 57
 
-# Starting settings of every candidate (sensible defaults).
+# Fixed settings of every candidate. Random Forest depth and leaf size come from the limited search in notebook 03;
+# the other models keep conventional defaults.
 BASE_SETTINGS = {
     "linear_regression": {},
     "decision_tree": {"max_depth": 6, "min_samples_leaf": 50},
-    "random_forest": {"n_estimators": 100, "max_depth": 12, "min_samples_leaf": 20, "max_features": 0.33, "n_jobs": -1},
+    "random_forest": {"n_estimators": 100, "max_depth": 16, "min_samples_leaf": 10, "max_features": 0.33, "n_jobs": -1},
     "gradient_boosting": {"n_estimators": 100, "learning_rate": 0.08, "max_depth": 3, "subsample": 0.7, "min_samples_leaf": 40},
     "xgboost": {"n_estimators": 100, "learning_rate": 0.08, "max_depth": 4, "subsample": 0.7, "min_child_weight": 20, "n_jobs": -1},
 }
